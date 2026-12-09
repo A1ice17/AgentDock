@@ -4,7 +4,7 @@ import AppKit
 // 原则：只增删命令里带 agentdock-hook 的条目，用户自己的配置不受影响；改任何文件前先备份。
 
 enum AgentKind: String, CaseIterable, Identifiable {
-    case claude, codex, gemini, kimi, deepseek, antigravity, cursor, copilot, qwen, opencode
+    case claude, codex, gemini, kimi, deepseek, antigravity, cursor, copilot, qwen, opencode, workbuddy, zcode
 
     var id: String { rawValue }
 
@@ -20,6 +20,8 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .copilot: "Copilot CLI"
         case .qwen: "Qwen Code"
         case .opencode: "OpenCode"
+        case .workbuddy: "WorkBuddy"
+        case .zcode: "ZCode"
         }
     }
 
@@ -58,7 +60,17 @@ enum AgentKind: String, CaseIterable, Identifiable {
             return Self.home.appendingPathComponent(".qwen/settings.json")
         case .opencode:
             return OpenCodePlugin.url
+        case .workbuddy:
+            return Self.workbuddyHome.appendingPathComponent("settings.json")
+        case .zcode:
+            return ZCodeHooks.url
         }
+    }
+
+    /// WorkBuddy（腾讯，内置 CodeBuddy Code 引擎）的配置目录
+    static var workbuddyHome: URL {
+        ProcessInfo.processInfo.environment["WORKBUDDY_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }
+            ?? home.appendingPathComponent(".workbuddy")
     }
 
     var codexHome: URL {
@@ -80,6 +92,10 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .copilot: return fm.fileExists(atPath: CopilotHooks.home.path) || Self.which("copilot")
         case .qwen: return fm.fileExists(atPath: configURL.deletingLastPathComponent().path) || Self.which("qwen")
         case .opencode: return OpenCodePlugin.isInstalled
+        case .workbuddy:
+            return fm.fileExists(atPath: Self.workbuddyHome.path)
+                || NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.tencent.workbuddy.mac") != nil
+        case .zcode: return ZCodeHooks.isInstalled
         }
     }
 
@@ -101,6 +117,10 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .qwen: ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Notification", "Stop", "StopFailure", "SessionEnd"]
         // OpenCode 用插件，事件在插件里转换好再发
         case .opencode: ["session.created", "chat.message", "tool.execute.before", "tool.execute.after", "session.idle", "permission.updated"]
+        // WorkBuddy 的 hook 和 Claude Code 同格式
+        case .workbuddy: ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Notification", "Stop", "SessionEnd"]
+        // ZCode 支持的事件比较少，没有 SessionEnd / Notification
+        case .zcode: ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "Stop"]
         }
     }
 
@@ -113,6 +133,7 @@ enum AgentKind: String, CaseIterable, Identifiable {
         if self == .cursor { return CursorHooks.summary }
         if self == .copilot { return CopilotHooks.summary }
         if self == .opencode { return OpenCodePlugin.summary }
+        if self == .zcode { return ZCodeHooks.summary(events: events) }
         var lines = [
             L("1. 先备份 {0}", configURL.path),
             L("2. 在里面添加 {0} 个 hook，把会话事件转发给本机的 AgentDock（不联网）", events.count),
@@ -142,6 +163,8 @@ enum AgentKind: String, CaseIterable, Identifiable {
             return FileManager.default.fileExists(atPath: configURL.path)
         case .cursor:
             return CursorHooks.isConnected
+        case .zcode:
+            return ZCodeHooks.isConnected(events: events)
         case .kimi:
             guard let text = try? String(contentsOf: configURL, encoding: .utf8) else { return false }
             return text.contains(HookInstaller.mark)
@@ -200,6 +223,16 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .opencode:
             try OpenCodePlugin.install()
             return (nil, L("只对新启动的 OpenCode 生效。"))
+        case .workbuddy:
+            let backup = try JSONHooks.update(configURL, events: events, install: true) { event in
+                var g: [String: Any] = ["hooks": [["type": "command", "command": command, "timeout": event == "PermissionRequest" ? 45 : 5]]]
+                if ["PreToolUse", "PostToolUse", "PermissionRequest"].contains(event) { g["matcher"] = "*" }
+                return g
+            }
+            let running = !NSRunningApplication.runningApplications(withBundleIdentifier: "com.tencent.workbuddy.mac").isEmpty
+            return (backup, running ? L("WorkBuddy 正在运行，请退出（⌘Q）再重新打开，然后新开一个对话。") : nil)
+        case .zcode:
+            return (try ZCodeHooks.update(events: events, command: command, install: true), L("只对新开的 ZCode 会话生效。"))
         }
     }
 
@@ -220,6 +253,8 @@ enum AgentKind: String, CaseIterable, Identifiable {
             return nil
         case .kimi:
             return try KimiHooks.update(configURL, events: events, command: command, install: false)
+        case .zcode:
+            return try ZCodeHooks.update(events: events, command: command, install: false)
         case .codex:
             try? CodexTrust.untrustOurHooks(codexHome: codexHome)
             return try JSONHooks.update(configURL, events: events, install: false) { _ in [:] }
@@ -248,7 +283,7 @@ enum HookInstaller {
     static let hookScript = """
     #!/bin/bash
     # AgentDock hook：把各家 agent 的 hook 事件转发给本机的 AgentDock。
-    # 用法：agentdock-hook.sh <agent>   agent = claude | codex | gemini | kimi | qwen | cursor | copilot …
+    # 用法：agentdock-hook.sh <agent>   agent = claude | codex | gemini | kimi | qwen | workbuddy | zcode | cursor | copilot …
     # 设计原则：永远不阻塞、不影响 agent 的正常流程；除了 Cursor 要求的空回复，不输出任何东西。
     # AgentDock 没在运行时，curl 会在 1 秒内静默失败。
 
@@ -256,9 +291,9 @@ enum HookInstaller {
     payload="$(cat)"
     term="${__CFBundleIdentifier:-$TERM_PROGRAM}"
 
-    # 权限请求（Claude Code / Codex / Qwen Code）：挂着等你在 AgentDock 里点「批准 / 拒绝」，最多 30 秒。
+    # 权限请求（Claude Code / Codex / Qwen Code / WorkBuddy / ZCode）：挂着等你在 AgentDock 里点「批准 / 拒绝」，最多 30 秒。
     # 没点、点了「去终端处理」、或 AgentDock 没开，都不输出任何东西，照常在终端里问你。
-    case "$agent" in claude|codex|qwen)
+    case "$agent" in claude|codex|qwen|workbuddy|zcode)
       if printf '%s' "$payload" | grep -q '"hook_event_name" *: *"PermissionRequest"'; then
         printf '%s' "$payload" | curl -s -m 35 \\
           -X POST -H 'Content-Type: application/json' \\
@@ -353,7 +388,7 @@ enum JSONHooks {
         return backup
     }
 
-    private static func stripOurs(_ hooks: [String: Any]) -> [String: Any] {
+    static func stripOurs(_ hooks: [String: Any]) -> [String: Any] {
         var cleaned: [String: Any] = [:]
         for (event, value) in hooks {
             guard let groups = value as? [[String: Any]] else { cleaned[event] = value; continue }
@@ -365,6 +400,61 @@ enum JSONHooks {
             if !kept.isEmpty { cleaned[event] = kept }
         }
         return cleaned
+    }
+}
+
+// MARK: - ZCode（智谱）：~/.zcode/cli/config.json
+// 格式和 Claude Code 接近，但多一层：{"hooks": {"enabled": true, "events": {事件: [{matcher?, hooks: [{type, command, timeoutMs}]}]}}
+// MCP 在同一个文件的 mcp.servers 里（见 MCPInstaller）
+
+enum ZCodeHooks {
+    static var home: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".zcode") }
+    static var url: URL { home.appendingPathComponent("cli/config.json") }
+
+    static var isInstalled: Bool {
+        FileManager.default.fileExists(atPath: home.path)
+            || ["/Applications/ZCode.app", FileManager.default.homeDirectoryForCurrentUser.path + "/Applications/ZCode.app"]
+                .contains { FileManager.default.fileExists(atPath: $0) }
+    }
+
+    static func isConnected(events: [String]) -> Bool {
+        guard let hooks = (try? JSONHooks.read(url))?["hooks"] as? [String: Any],
+              let byEvent = hooks["events"] as? [String: Any] else { return false }
+        return events.allSatisfy { JSONHooks.contains(byEvent[$0]) }
+    }
+
+    static func summary(events: [String]) -> String {
+        [
+            L("1. 先备份 {0}（没有就新建）", url.path),
+            L("2. 在 hooks.events 里添加 {0} 个 hook，把会话事件转发给本机的 AgentDock（不联网）", events.count),
+            L("3. 写入转发脚本 {0}", HookInstaller.hookScriptURL.path),
+            L("你已有的其他设置和 hook 不会改动。只对新开的 {0} 会话生效。", "ZCode"),
+        ].joined(separator: "\n")
+    }
+
+    static func update(events: [String], command: String, install: Bool) throws -> URL? {
+        var settings = try JSONHooks.read(url)
+        var hooks = settings["hooks"] as? [String: Any] ?? [:]
+        var byEvent = JSONHooks.stripOurs(hooks["events"] as? [String: Any] ?? [:])
+        if install {
+            for event in events {
+                var g: [String: Any] = ["hooks": [["type": "command", "command": command, "timeoutMs": event == "PermissionRequest" ? 45000 : 5000]]]
+                if ["PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest"].contains(event) { g["matcher"] = "*" }
+                byEvent[event] = ((byEvent[event] as? [[String: Any]]) ?? []) + [g]
+            }
+        }
+        if byEvent.isEmpty { hooks.removeValue(forKey: "events") } else { hooks["events"] = byEvent }
+        if hooks.isEmpty { settings.removeValue(forKey: "hooks") } else { settings["hooks"] = hooks }
+
+        let backup = try HookInstaller.backup(url)
+        if !install, settings.isEmpty, backup != nil {   // 文件只剩我们加的东西：删掉，备份留着
+            try? FileManager.default.removeItem(at: url)
+            return backup
+        }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let data = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try data.write(to: url, options: .atomic)
+        return backup
     }
 }
 

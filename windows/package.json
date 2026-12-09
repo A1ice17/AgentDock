@@ -1,0 +1,80 @@
+{
+  "name": "agentdock",
+  "productName": "AgentDock",
+  "version": "0.2.0",
+  "description": "Windows tray widget for the status of your local AI coding agents",
+  "author": "A1ice17",
+  "license": "MIT",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "i18n": "node scripts/gen-i18n.js",
+    "dist": "node scripts/gen-i18n.js && electron-builder --win --x64",
+    "test": "node scripts/selftest.js",
+    "icon": "node scripts/make-icon.js",
+    "test:hooks": "node scripts/hooktest.js"
+  },
+  "devDependencies": {
+    "electron": "38.8.6",
+    "electron-builder": "^26.0.0",
+    "htm": "^3.1.1",
+    "png-to-ico": "^2.1.8",
+    "preact": "^10.24.0",
+    "resedit": "^2.0.0"
+  },
+  "build": {
+    "appId": "io.github.a1ice17.agentdock",
+    "productName": "AgentDock",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "!src/main/debug.js",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "shortcutName": "AgentDock",
+      "artifactName": "AgentDock-${version}-win-x64-setup.${ext}"
+    },
+    "protocols": [
+      {
+        "name": "AgentDock",
+        "schemes": [
+          "agentdock"
+        ]
+      }
+    ],
+    "afterPack": "scripts/after-pack.js",
+    "portable": {
+      "artifactName": "AgentDock-${version}-win-x64-portable.${ext}"
+    }
+  },
+  "allowScripts": {
+    "electron@38.8.6": true
+  }
+}

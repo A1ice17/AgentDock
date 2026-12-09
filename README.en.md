@@ -2,7 +2,7 @@
 
 <h1 align="center">AgentDock</h1>
 
-<p align="center">A macOS menu bar widget that shows every local AI coding agent at a glance<br>who's working, how far along they are, and who's waiting for your approval</p>
+<p align="center">A macOS menu bar / Windows tray widget that shows every local AI coding agent at a glance<br>who's working, how far along they are, and who's waiting for your approval</p>
 
 <p align="center"><a href="README.md">中文</a> · English · <a href="README.ja.md">日本語</a></p>
 
@@ -31,11 +31,13 @@ Everything runs locally: agents send events through hooks to `127.0.0.1:47321`. 
 | Cursor | ✓ | ✓ | |
 | GitHub Copilot CLI | ✓ | ✓ | |
 | OpenCode | ✓ | ✓ | |
+| WorkBuddy (Tencent) | ✓ | ✓ | ✓ |
+| ZCode (Zhipu) | ✓ | ✓ | ✓ |
 | Your own agent / harness | ✓ | ✓ | |
 
 - **Session status**: events such as "started", "tool call", "waiting for you" and "finished" come from each agent's official hook mechanism
 - **Progress reporting**: a local MCP tool `report_progress` lets the agent report "step X of Y" itself
-- Cursor, Copilot CLI, Qwen Code, OpenCode and Antigravity support follows their official docs and has been tested with simulated events, but not yet extensively in real sessions. Issues are welcome
+- Cursor, Copilot CLI, Qwen Code, OpenCode, Antigravity, WorkBuddy and ZCode support follows their official docs and has been tested with simulated events, but not yet extensively in real sessions. Issues are welcome
 
 ## Installation
 
@@ -53,6 +55,35 @@ On first launch a welcome guide walks you through choosing a language, picking t
 To keep using it, drag `build/AgentDock.app` into your Applications folder and turn on **Launch at login** in AgentDock's settings.
 
 > The app is ad-hoc signed locally. If you got a prebuilt copy from someone else, macOS may block it the first time; right-click it in Finder and choose **Open**.
+
+## Windows version
+
+The `windows/` folder holds the Windows x64 version (Electron), with the same features as the Mac app: a tray icon and tray panel, the floating window, popups when an agent needs you (by the taskbar corner), the main window, the first-run guide, three languages, chimes, Approve / Deny from AgentDock, the progress tool, and custom agents (`agentdock://` links).
+
+**Download** from GitHub Releases (or the artifacts of the latest "Windows build" run under Actions):
+
+- `AgentDock-<version>-win-x64-setup.exe`: installer, installs for the current user, no admin rights needed
+- `AgentDock-<version>-win-x64-portable.exe`: portable, just run it
+
+The builds aren't code-signed, so SmartScreen may say "Windows protected your PC" the first time. Click "More info → Run anyway". Requires Windows 10 1803 or later (for the built-in `curl.exe`).
+
+**Build it yourself** (Node.js 20+; cross-compiling from macOS / Linux works too):
+
+```bash
+cd windows
+npm ci
+npm test            # self-test: connects / disconnects every agent in a temp folder, simulates events and approvals
+npm run dist        # writes the installer and the portable exe to dist/
+```
+
+Differences from the Mac app:
+
+- The menu bar becomes the system tray: left-click opens the panel, right-click shows the menu. If the icon is hidden under "^", pin it in the taskbar settings
+- The hook forwarder is `%USERPROFILE%\.agentdock\agentdock-hook.cmd` (using Windows' built-in `curl.exe`); the progress tool runs from `AgentDock.exe` itself
+- Clicking a card brings the session's terminal window to the front (Windows Terminal, VS Code, Cursor, WezTerm, Git Bash, …)
+- Command line: `AgentDock.exe --status`, `--connect <agent>`, `--disconnect <agent>`, `--connect-mcp <agent>`, `--connect-custom "agentdock://connect?..."`
+
+> The Windows version is ported from the Mac app. Its self-test and UI have been checked on macOS but not yet widely on real Windows PCs. Issues are welcome.
 
 ## User guide
 
@@ -82,7 +113,7 @@ Progress: most agents don't report real progress, so AgentDock estimates it from
 
 ### 3. Approve / Deny
 
-When Claude Code, Codex or Qwen Code asks for permission, AgentDock pops up a card showing the command:
+When Claude Code, Codex, Qwen Code, WorkBuddy or ZCode asks for permission, AgentDock pops up a card showing the command:
 
 - Click **Approve** or **Deny** and the answer goes straight back to the agent, no need to switch to the terminal
 - Click **Handle in Terminal**, or do nothing within the wait time (30 seconds by default, adjustable in Settings), and it's handed back to the terminal where the agent asks you as usual
@@ -142,7 +173,7 @@ $APP --connect-custom "agentdock://connect?name=..."
 $APP --disconnect-custom <id>
 ```
 
-Agent names: `claude` `codex` `gemini` `kimi` `deepseek` `antigravity` `cursor` `copilot` `qwen` `opencode`.
+Agent names: `claude` `codex` `gemini` `kimi` `deepseek` `antigravity` `cursor` `copilot` `qwen` `opencode` `workbuddy` `zcode`.
 
 ## Uninstall
 
@@ -176,7 +207,7 @@ Source layout, per-agent integration details and lessons learned are in [DEVNOTE
 
 Issues and PRs are welcome, especially:
 
-- Verifying Cursor, Copilot CLI, Qwen Code, OpenCode and Antigravity in real sessions
+- Verifying Cursor, Copilot CLI, Qwen Code, OpenCode, Antigravity, WorkBuddy and ZCode in real sessions
 - Supporting more agents
 - Improving the English and Japanese translations (`Sources/AgentDock/Translations.swift`; run `python3 scripts/check-translations.py` afterwards)
 

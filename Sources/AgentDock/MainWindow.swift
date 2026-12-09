@@ -671,7 +671,7 @@ struct SettingsGroup<Content: View>: View {
             .font(.system(size: 13))
             .foregroundStyle(Theme.text)
             .padding(16)
-            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: 880, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
     }

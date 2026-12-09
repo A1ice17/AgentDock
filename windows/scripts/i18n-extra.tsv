@@ -1,0 +1,35 @@
+# Windows 版才有的界面文字：中文原文<TAB>English<TAB>日本語。改完运行 node scripts/gen-i18n.js
+2. 在末尾插入一个 @deepseek-ai/dsh-hooks-claude-code 条目，指向 {0}	2. Append an @deepseek-ai/dsh-hooks-claude-code entry pointing to {0}	2. 末尾に {0} を指す @deepseek-ai/dsh-hooks-claude-code の項目を追加
+3. 生成 {0}（Claude Code 格式的 hook，把会话事件转发给本机的 AgentDock，不联网）	3. Create {0} (Claude Code–style hooks that forward session events to AgentDock on this PC, no network)	3. {0} を作成（Claude Code 形式の hook。セッションのイベントをこの PC の AgentDock に転送、通信なし）
+4. 写入转发脚本 {0}	4. Write the forwarding script {0}	4. 転送スクリプト {0} を書き込み
+DeepSeek Harness 只支持开始、提问、工具调用和结束这几个事件；不支持权限请求，所以批准还是要在 DeepSeek 里点。	DeepSeek Harness only reports start, prompt, tool and stop events. It has no permission requests, so approvals still happen in DeepSeek.	DeepSeek Harness が送るのは開始・質問・ツール呼び出し・終了だけです。権限リクエストはないので、承認は DeepSeek で行ってください。
+你已有的其他设置不会改动。	Your other settings stay untouched.	ほかの設定は変更しません。
+不改你已有的任何配置，只在 Antigravity 的插件目录里放一个 AgentDock 插件：	Nothing you already have is changed. AgentDock just adds its own plugin to Antigravity's plugin folder:	既存の設定は変更せず、Antigravity のプラグインフォルダに AgentDock のプラグインを置くだけです：
+2. hooks.json：会话开始、调用工具、结束时把事件转发给本机的 AgentDock（不联网）	2. hooks.json: forwards session start, tool calls and stop to AgentDock on this PC (no network)	2. hooks.json：セッション開始・ツール呼び出し・終了をこの PC の AgentDock に転送（通信なし）
+3. 转发脚本 agentdock-hook（Antigravity 只允许插件内的脚本），以及 {0}	3. The forwarding script agentdock-hook (Antigravity only runs scripts inside the plugin), plus {0}	3. 転送スクリプト agentdock-hook（Antigravity はプラグイン内のスクリプトしか実行しません）と {0}
+Antigravity 的 hook 不会等你批准，所以它要你确认的操作还是在 Antigravity 里点。	Antigravity hooks can't wait for an approval, so confirm its actions in Antigravity.	Antigravity の hook は承認を待てないため、確認は Antigravity で行ってください。
+断开时删掉这些文件。只对新开的对话生效。	Disconnecting deletes these files. Applies to new conversations only.	接続を解除するとこれらのファイルを削除します。新しい会話から有効です。
+不会用到「执行前」的 hook，所以不影响 Cursor 的任何批准流程。你已有的其他 hook 不会改动。	No "before" hooks are used, so Cursor's approval flow is unaffected. Your other hooks stay untouched.	「実行前」の hook は使わないので、Cursor の承認フローには影響しません。ほかの hook は変更しません。
+对 Cursor 编辑器和 cursor-agent 命令行都生效，只对新开的对话生效。	Works for both the Cursor editor and the cursor-agent CLI, in new conversations.	Cursor エディタと cursor-agent CLI の両方で、新しい会話から有効です。
+1. 新建 {0}，里面是 {1} 个 hook，把会话事件转发给本机的 AgentDock（不联网）	1. Create {0} with {1} hooks that forward session events to AgentDock on this PC (no network)	1. {0} を作成（{1} 個の hook。セッションのイベントをこの PC の AgentDock に転送、通信なし）
+2. 写入转发脚本 {0}	2. Write the forwarding script {0}	2. 転送スクリプト {0} を書き込み
+这是 AgentDock 自己的文件，不改你已有的任何配置；断开时整个删掉。只对新开的 Copilot CLI 会话生效。	This is AgentDock's own file; nothing you already have is changed, and it's deleted when you disconnect. Applies to new Copilot CLI sessions.	AgentDock 専用のファイルで、既存の設定は変更しません。接続解除で削除します。新しい Copilot CLI セッションから有効です。
+1. 新建插件 {0}，OpenCode 启动时会自动加载	1. Create the plugin {0}; OpenCode loads it on startup	1. プラグイン {0} を作成（OpenCode が起動時に読み込みます）
+2. 插件把会话事件（你发的消息、用了什么工具、完成、等你批准）转发给本机的 AgentDock（不联网）	2. The plugin forwards session events (your messages, tools used, finished, waiting for approval) to AgentDock on this PC (no network)	2. プラグインがセッションのイベント（メッセージ、使ったツール、完了、承認待ち）をこの PC の AgentDock に転送（通信なし）
+这是 AgentDock 自己的文件，不改你已有的任何配置；断开时整个删掉。只对新启动的 OpenCode 生效。	This is AgentDock's own file; nothing you already have is changed, and it's deleted when you disconnect. Applies after OpenCode restarts.	AgentDock 専用のファイルで、既存の設定は変更しません。接続解除で削除します。OpenCode の再起動後に有効です。
+Codex 只在启动时读取 hook。如果它正在运行，请完全退出再重新打开，然后新开一个对话。	Codex reads hooks only at startup. If it's running, quit it completely, reopen it, then start a new conversation.	Codex は起動時にだけ hook を読み込みます。起動中なら完全に終了して開き直し、新しい会話を始めてください。
+3. 在 ~/.claude/settings.json 里允许 report_progress 免确认（先备份）	3. Allow report_progress without confirmation in ~/.claude/settings.json (backed up first)	3. ~/.claude/settings.json で report_progress を確認なしで許可（先にバックアップ）
+所有数据只在这台电脑上处理，不联网	Everything stays on this PC. Nothing goes online.	すべてこの PC 内で処理し、通信しません
+设置失败：{0}	Couldn't change the setting: {0}	設定できませんでした：{0}
+可拖动、始终在最前；也可以在托盘面板里点图钉打开	Draggable and always on top. You can also open it with the pin in the tray panel.	ドラッグでき、常に最前面に表示。トレイのパネルのピンからも開けます
+系统通知要在 Windows 设置 → 系统 → 通知里允许 AgentDock	Allow AgentDock in Windows Settings → System → Notifications	Windows の設定 → システム → 通知 で AgentDock を許可してください
+在资源管理器中显示	Show in File Explorer	エクスプローラーで表示
+把本机所有 AI 编程 agent 的状态放在托盘里：谁在工作、做到哪了、谁在等你批准。	All your AI coding agents in the system tray: who's working, how far along, and who's waiting for your approval.	この PC の AI コーディングエージェントをタスクトレイにまとめて表示：誰が作業中か、どこまで進んだか、誰が承認を待っているか。
+需要你时：托盘图标跳动、弹窗、响一声，部分 agent 可以直接批准	When one needs you: the tray icon bounces, a card pops up and a chime plays. Some agents can be approved right there.	あなたが必要なとき：トレイアイコンが跳ね、カードが出て、音が鳴ります。一部のエージェントはその場で承認できます
+这台电脑上还没检测到支持的 agent。装好之后可以在「接入 Agent」页接入，也可以接入你自己的 agent。	No supported agents found on this PC yet. Once you install one, connect it on the Connect Agents page, or connect your own agent.	この PC ではまだ対応エージェントが見つかりません。インストール後に「エージェント接続」ページで接続するか、独自のエージェントを接続できます。
+AgentDock 会一直待在托盘里。几个小提示：	AgentDock stays in the system tray. A few tips:	AgentDock はタスクトレイに常駐します。いくつかのヒント：
+从任务栏角落弹出卡片，可以直接批准 / 拒绝	Cards pop up by the taskbar corner, with Approve / Deny right there	タスクバーの隅にカードが表示され、その場で承認 / 拒否できます
+用 Windows 通知；批准要回终端或打开托盘面板	Uses Windows notifications. To approve, go back to the terminal or open the tray panel	Windows の通知を使います。承認はターミナルかトレイのパネルで行います
+只在托盘图标和浮窗里提示，不弹出任何东西	Only the tray icon and floating window show it. Nothing pops up	トレイアイコンとフローティングウィンドウだけで知らせ、何も表示しません
+托盘图标被收进「^」里时，可以在任务栏设置里把它固定出来，或者用置顶浮窗代替	If the tray icon is hidden under "^", pin it in the taskbar settings, or use the floating window instead	トレイアイコンが「^」の中に隠れたら、タスクバーの設定で表示に固定するか、フローティングウィンドウを使ってください
+拖动	Drag	ドラッグ

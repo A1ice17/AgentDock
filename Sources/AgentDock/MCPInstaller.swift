@@ -68,6 +68,8 @@ enum MCPInstaller {
         case .copilot: return CopilotHooks.home.appendingPathComponent("mcp-config.json")
         case .qwen: return home.appendingPathComponent(".qwen/settings.json")
         case .opencode: return OpenCodePlugin.configURL
+        case .workbuddy: return AgentKind.workbuddyHome.appendingPathComponent(".mcp.json")
+        case .zcode: return ZCodeHooks.url
         }
     }
 
@@ -100,6 +102,12 @@ enum MCPInstaller {
         case .opencode:
             lines.append(L("1. 先备份 {0}（没有就新建）", configURL(agent).path))
             lines.append(L("2. 在 mcp 里加入 agentdock（本地命令）"))
+        case .workbuddy:
+            lines.append(L("1. 先备份 {0}（没有就新建）", configURL(agent).path))
+            lines.append(L("2. 在 mcpServers 里加入 agentdock"))
+        case .zcode:
+            lines.append(L("1. 先备份 {0}（没有就新建）", configURL(agent).path))
+            lines.append(L("2. 在 mcp.servers 里加入 agentdock"))
         }
         if let rules = rulesURL(agent) {
             lines.append(L("{0}. 在 {1} 末尾加一段提醒它汇报进度（先备份）", lines.count + 1, rules.path))
@@ -124,6 +132,9 @@ enum MCPInstaller {
         // Cursor 的全局规则只能在设置界面里填；OpenCode 没有自己的 AGENTS.md 时会读 ~/.claude/CLAUDE.md，
         // 新建一个反而会让它不再读 CLAUDE.md。这两家靠 MCP 工具自带的说明。
         case .cursor, .opencode: return nil
+        case .workbuddy: return AgentKind.workbuddyHome.appendingPathComponent("CODEBUDDY.md")
+        // ZCode 的全局规则位置文档里没写，靠 MCP 工具自带的说明
+        case .zcode: return nil
         }
     }
 
@@ -151,6 +162,9 @@ enum MCPInstaller {
             return DeepSeekHarness.mcpConnected
         case .opencode:
             let servers = (try? JSONHooks.read(configURL(agent)))?["mcp"] as? [String: Any]
+            return servers?[serverName] != nil
+        case .zcode:
+            let servers = ((try? JSONHooks.read(configURL(agent)))?["mcp"] as? [String: Any])?["servers"] as? [String: Any]
             return servers?[serverName] != nil
         case .codex:
             guard let text = try? String(contentsOf: configURL(agent), encoding: .utf8) else { return false }
@@ -197,6 +211,10 @@ enum MCPInstaller {
         case .opencode:
             return try setJSONServer(configURL(agent), key: "mcp",
                                      entry: ["type": "local", "command": [launcherURL.path, "opencode"], "enabled": true])
+        case .workbuddy:
+            return try setJSONServer(configURL(agent), entry: ["command": launcherURL.path, "args": ["workbuddy"]])
+        case .zcode:
+            return try setJSONServer(configURL(agent), key: "mcp.servers", entry: ["command": launcherURL.path, "args": ["zcode"]])
         }
     }
 
@@ -208,8 +226,10 @@ enum MCPInstaller {
             return try allowInClaude(false)
         case .codex:
             return try TOMLBlock.update(configURL(agent), marker: "agentdock-mcp", block: nil)
-        case .gemini, .kimi, .cursor, .copilot, .qwen:
+        case .gemini, .kimi, .cursor, .copilot, .qwen, .workbuddy:
             return try setJSONServer(configURL(agent), entry: nil)
+        case .zcode:
+            return try setJSONServer(configURL(agent), key: "mcp.servers", entry: nil)
         case .opencode:
             return try setJSONServer(configURL(agent), key: "mcp", entry: nil)
         case .deepseek:
@@ -234,9 +254,19 @@ enum MCPInstaller {
         if url == OpenCodePlugin.configURL, settings["$schema"] == nil, !FileManager.default.fileExists(atPath: url.path) {
             settings["$schema"] = "https://opencode.ai/config.json"
         }
-        var servers = settings[key] as? [String: Any] ?? [:]
-        servers[serverName] = entry
-        if servers.isEmpty { settings.removeValue(forKey: key) } else { settings[key] = servers }
+        // key 可以是 "mcp.servers" 这种两层的（ZCode）
+        let path = key.split(separator: ".").map(String.init)
+        if path.count == 2 {
+            var outer = settings[path[0]] as? [String: Any] ?? [:]
+            var servers = outer[path[1]] as? [String: Any] ?? [:]
+            servers[serverName] = entry
+            if servers.isEmpty { outer.removeValue(forKey: path[1]) } else { outer[path[1]] = servers }
+            if outer.isEmpty { settings.removeValue(forKey: path[0]) } else { settings[path[0]] = outer }
+        } else {
+            var servers = settings[key] as? [String: Any] ?? [:]
+            servers[serverName] = entry
+            if servers.isEmpty { settings.removeValue(forKey: key) } else { settings[key] = servers }
+        }
         let backup = try HookInstaller.backup(url)
         // 断开后什么都不剩（或只剩我们加的 $schema）：文件本来就是我们建的，删掉而不是留个空壳
         if entry == nil, settings.keys.allSatisfy({ $0 == "$schema" }) {

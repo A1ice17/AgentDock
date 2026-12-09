@@ -44,7 +44,7 @@ enum MCPServer {
                 reply(id, result: [
                     "protocolVersion": version,
                     "capabilities": ["tools": [String: Any]()],
-                    "serverInfo": ["name": "agentdock", "version": "0.1"],
+                    "serverInfo": ["name": "agentdock", "version": "0.2.0"],
                     "instructions": instructions,
                 ])
             case "ping":
@@ -115,6 +115,8 @@ enum MCPServer {
         if c.contains("copilot") { return ("copilot", "Copilot CLI") }
         if c.contains("qwen") { return ("qwen", "Qwen Code") }
         if c.contains("opencode") { return ("opencode", "OpenCode") }
+        if c.contains("workbuddy") || c.contains("codebuddy") { return ("workbuddy", "WorkBuddy") }
+        if c.contains("zcode") { return ("zcode", "ZCode") }
         let pretty = client.replacingOccurrences(of: "-", with: " ").capitalized
         return (c.replacingOccurrences(of: " ", with: "-"), pretty)
     }

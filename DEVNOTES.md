@@ -189,6 +189,8 @@ DeepSeek Harness 已正式支持，见 6.4.1。
 | Copilot CLI | 自己的文件 `~/.copilot/hooks/agentdock.json`（`COPILOT_HOME` 可改） | `~/.copilot/mcp-config.json`（`tools: ["*"]`） | `~/.copilot/copilot-instructions.md` |
 | Qwen Code | `~/.qwen/settings.json`，格式和 Claude Code 完全一样，timeout 单位秒 | 同文件 `mcpServers`（trust） | `~/.qwen/QWEN.md` |
 | OpenCode | 自己的插件 `~/.config/opencode/plugins/agentdock.js`，在它进程里直接 POST 到 /event | `opencode.json` 的 `mcp.agentdock`（`type: local`，command 数组，`enabled`）；只有 `.jsonc` 时不改、报错让用户手动加 | 无：OpenCode 没有自己的 AGENTS.md 时会读 `~/.claude/CLAUDE.md`，新建反而会让它不读 |
+| WorkBuddy（腾讯，内置 CodeBuddy Code 引擎） | `~/.workbuddy/settings.json`（`WORKBUDDY_CONFIG_DIR` 可改），格式同 Claude Code，含 PermissionRequest | `~/.workbuddy/.mcp.json` 的 `mcpServers.agentdock`；规则 `~/.workbuddy/CODEBUDDY.md` | 有：PermissionRequest 回 `decision.behavior`（从 app 内置 CLI 源码确认）。配置目录是从 WorkBuddy 5.9.3 的 app.asar 里查到的，官方文档只写了 `~/.codebuddy` |
+| ZCode（智谱） | `~/.zcode/cli/config.json` 的 `hooks.events.<事件>`（比 Claude Code 多一层 `events`，超时字段 `timeoutMs`）；事件少：无 SessionEnd / Notification | 同一文件 `mcp.servers.agentdock`（`setJSONServer` 支持两层 key） | 有：PermissionRequest 回 `decision.behavior`（按官方文档 zcode.z.ai/cn/docs/hooks）。本机没装，只在临时 home 里测了接入 / 断开 |
 
 - **Cursor**：`preToolUse` / `beforeShellExecution` 要求输出 allow/deny，输出不合规会挡住操作，所以不用；只用 `postToolUse`，在 `SessionStore.translateCursor` 里拆成 PreToolUse + PostToolUse 两条。hook 必须在 stdout 回 JSON：hook 脚本对 cursor 回 `{"continue":true}`（beforeSubmitPrompt）或 `{}`。会话 id 用 `conversation_id`，目录用 `workspace_roots[0]`。`isInstalled` 不看 `~/.cursor`（Grok Bot 也会建这个目录）。cursor.com 的 hooks 文档现在 308 跳到 docs.grok.com（Agents Window）
 - **Copilot CLI**：事件名用大驼峰时 payload 是 Claude 格式（snake_case、工具名 Bash/Read/Edit），不用转换。不接 PermissionRequest（文档没给它的输入格式）。命令 hook 非 0 退出会「拒绝」工具调用，我们的脚本永远 exit 0。VS Code 的 Copilot agent 也读 `~/.copilot/hooks`
@@ -276,6 +278,31 @@ open "agentdock://connect?name=My%20Agent&hooks=~/.myagent/settings.json&mcp=~/.
 - 首次使用引导（`Onboarding.swift`）：欢迎 + 选语言 → 勾选本机装了的 agent 一键接入（可同时装进度汇报工具）→ 提醒方式 / 提示音 / 浮窗 → 提示。关掉窗口也算看过；设置「关于」里可以重新打开
 - 调试：`defaults delete local.agentdock onboarded` 让引导再出现；`AGENTDOCK_DEBUG_ONBOARD_STEP=2` 直接停在某一步
 
+## 6.4.7 国内 agent（2026-12-09）
+
+- 接了 WorkBuddy（腾讯）和 ZCode（智谱）；Qwen Code 之前已支持
+- 豆包桌面版（`com.bot.pc.doubao`）是聊天助手，没找到 hook / MCP / 插件接口，暂时接不了。等它出编程 agent 或开放 MCP 再看
+- 测试方法：`CFFIXED_USER_HOME=<临时目录> HOME=<临时目录> AgentDock --connect zcode`，Foundation 的家目录会指过去，不碰真实配置
+
+## 6.4.8 Windows 版（`windows/`，Electron，2026-12-09）
+
+和 Mac 版功能一致的 x64 移植，放在同一个仓库，翻译表共用。
+
+- **技术**：Electron 38 + 纯 JS（不用打包器）。界面用 preact + htm（`src/renderer/vendor/preact-htm.js`，从 htm 包复制来的单文件）。主进程和界面只通过 `preload.js` 暴露的 `ad.call / ad.on` 通信，界面开了 sandbox + contextIsolation
+- **源文件**：`src/main/` 里 `base.js`（路径、偏好、翻译、配置读写和备份）、`agents.js`（12 家 hook 接入，对应 HookInstaller / MoreAgents / Antigravity / DeepSeek）、`mcp.js` + `mcp-server.js`（进度汇报）、`custom.js`（自定义 agent）、`store.js`（SessionStore 逐行移植）、`server.js`、`terminal.js`、`icons.js`、`main.js`（托盘、窗口、IPC、命令行）；`src/renderer/` 里 `app.js`（托盘面板 / 浮窗 / 弹窗）、`main-window.js`、`onboarding.js`、`bg.js`（提示音合成 + 画托盘图标）
+- **翻译**：`npm run i18n` 从 `Sources/AgentDock/Translations.swift` 生成 `src/i18n.json`，再合并 `scripts/i18n-extra.tsv`（Windows 版才有的文字），并检查源码里 `L('…')` 有没有漏翻。新加 Mac 版文字后两边都要跑一下
+- **hook 转发**：`%USERPROFILE%\.agentdock\agentdock-hook.cmd <agent>`，用系统自带的 `curl.exe` 把 stdin 发到 `POST /hook`。和 Mac 版不同，事件一律发到同一个地址，由 AgentDock 决定：能批准的 agent 的 PermissionRequest 挂着等（最多 30 秒），其他立刻回；Cursor / Antigravity 要的 stdout JSON 也由 AgentDock 回（`beforeSubmitPrompt` 回 `{"continue":true}`），AgentDock 没开时脚本自己回兜底。写进配置的命令用正斜杠路径，没有空格时不加引号，cmd / Git Bash / PowerShell 都能跑
+- **进度汇报**：MCP 配置写 `command = AgentDock.exe`、`args = [~/.agentdock/agentdock-mcp.js, <agent>]`、`env ELECTRON_RUN_AS_NODE=1`（让 exe 当 Node 用，不开界面）。不支持 env 的 agent：`main.js` 一开头看到参数里有 agentdock-mcp.js 也会直接进 MCP 模式。Claude Code 的 MCP 直接写 `~/.claude.json` 的 `mcpServers`（Windows 上不依赖 claude 命令）
+- **跳回终端**：hook 带上 `TERM_PROGRAM`（Windows Terminal 用 `WT_SESSION` 判断），用 PowerShell 找到对应进程的主窗口，还原 + `AppActivate` + `SetForegroundWindow`
+- **logo**：`app.getFileIcon` 读本机装好的官方 exe 图标（Claude 桌面版、Cursor、Antigravity、WorkBuddy、ZCode、VS Code…），读不到就是字母方块；托盘图标用标志的方形变体，颜色表示状态，需要你时跳动并带数字（16 / 32px，在后台窗口用 canvas 画）
+- **跟 Mac 版的取舍**：去掉了「旧配置自动升级」（Windows 没有旧版本）；`agentdock://` 只在 Windows 上登记（在 Mac 上调试不会抢走 Mac 版的链接）
+- **自检**：`npm test`（`scripts/selftest.js`）在临时家目录里接入 / 断开 12 家的 hook 和 MCP、检查用户原有配置原样保留，再模拟一轮会话、Cursor 回复、网页来源拦截、批准流程、MCP stdio。CI 在 windows-latest 上跑一遍（真实 Windows 路径）
+- **在 Mac 上看界面**：`HOME=<临时目录> CFFIXED_USER_HOME=<临时目录> AGENTDOCK_USER_DATA=<临时目录>/ud AGENTDOCK_PORT=47397 AGENTDOCK_DEMO=1 AGENTDOCK_SNAPSHOT_DIR=<输出目录> npx electron .`：塞演示会话，依次打开各窗口，把自己的窗口截图存下来后退出（`src/main/debug.js`，不打进安装包）。一定要换 HOME 和端口，否则会读到本机真实配置、和 Mac 版抢 47321
+- **打包**：`npm run dist` → `dist/AgentDock-<版本>-win-x64-setup.exe`（NSIS，当前用户安装）和 `-portable.exe`。在 Mac 上交叉编译不需要 wine：`signAndEditExecutable: false`，改由 `scripts/after-pack.js` 用纯 JS 的 resedit 写图标和版本信息。`build/icon.ico` 由 `npm run icon` 从 `Resources/AppIcon-1024.png` 生成
+- **浮窗**：窗口固定 548 宽、透明，卡片在里面变形（竖条 ↔ 列表、侧边弹出、原地展开都是 CSS 动画）。界面把 `.hit` 卡片的位置报给主进程（`floatRects`），主进程每 40ms 查一次鼠标位置来切换 `setIgnoreMouseEvents`。不要用 `{forward:true}`：Windows 上它是全系统鼠标钩子，拖别的窗口会闪烁。不要用 `-webkit-app-region: drag`：在 Windows 上拖动区域收不到悬停事件（竖条曾因此展不开），拖动改为 `Grip` 组件 + `dragFloating` IPC 自己移窗口，位置存成右上角锚点 `floatingAnchor`
+- **踩坑**：Node 26 下 electron 的 postinstall 解压会静默失败（dist 里只有 LICENSES），手动 `ditto -x -k ~/Library/Caches/electron/*/electron-*.zip node_modules/electron/dist` 并写 `path.txt` 即可；`document.body` 加的 class 不能和组件 class 同名（`panel` 撞了）；Electron 里 `fetch('file://…')` 不行，翻译表走 IPC
+- **没在真机验证的**：Git Bash 下执行 `.cmd` hook、Codex 在 Windows 上的 hooks/信任流程（`codex app-server`）、Antigravity 插件里 `./agentdock-hook.cmd`、各家 Windows 安装目录（logo 查找）、托盘面板贴任务栏的位置
+
 ## 6.5 设计稿
 
 - 设计稿（Illustrator 文件、PDF、画布源文件）只留在作者本地，不放进仓库：里面有各家 agent 的官方 logo 图片
@@ -283,6 +310,7 @@ open "agentdock://connect?name=My%20Agent&hooks=~/.myagent/settings.json&mcp=~/.
 
 ## 7. 下一步
 
+0. 在真实 Windows 电脑上走一遍 Windows 版（见 6.4.8 末尾「没在真机验证的」）
 1. 在真实会话里验证 Cursor / Copilot CLI / Qwen Code / OpenCode / Antigravity 的接入，以及 Qwen Code 的「在 AgentDock 里批准」
 2. 接入 OpenMausBot（订阅它的 /api/events）
 3. 确认 Kimi 的 PermissionRequest 是否接受决定输出

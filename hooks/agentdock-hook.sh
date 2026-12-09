@@ -1,6 +1,6 @@
 #!/bin/bash
 # AgentDock hook：把各家 agent 的 hook 事件转发给本机的 AgentDock。
-# 用法：agentdock-hook.sh <agent>   agent = claude | codex | gemini | kimi | qwen | cursor | copilot …
+# 用法：agentdock-hook.sh <agent>   agent = claude | codex | gemini | kimi | qwen | workbuddy | zcode | cursor | copilot …
 # 设计原则：永远不阻塞、不影响 agent 的正常流程；除了 Cursor 要求的空回复，不输出任何东西。
 # AgentDock 没在运行时，curl 会在 1 秒内静默失败。
 
@@ -8,9 +8,9 @@ agent="${1:-claude}"
 payload="$(cat)"
 term="${__CFBundleIdentifier:-$TERM_PROGRAM}"
 
-# 权限请求（Claude Code / Codex / Qwen Code）：挂着等你在 AgentDock 里点「批准 / 拒绝」，最多 30 秒。
+# 权限请求（Claude Code / Codex / Qwen Code / WorkBuddy / ZCode）：挂着等你在 AgentDock 里点「批准 / 拒绝」，最多 30 秒。
 # 没点、点了「去终端处理」、或 AgentDock 没开，都不输出任何东西，照常在终端里问你。
-case "$agent" in claude|codex|qwen)
+case "$agent" in claude|codex|qwen|workbuddy|zcode)
   if printf '%s' "$payload" | grep -q '"hook_event_name" *: *"PermissionRequest"'; then
     printf '%s' "$payload" | curl -s -m 35 \
       -X POST -H 'Content-Type: application/json' \

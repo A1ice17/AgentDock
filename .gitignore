@@ -14,3 +14,8 @@ design/
 
 # 接入时留下的配置备份
 *.agentdock-backup-*
+
+# Windows 版（windows/，Electron）
+windows/node_modules/
+windows/dist/
+!windows/build/

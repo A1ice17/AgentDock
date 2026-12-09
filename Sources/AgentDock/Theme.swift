@@ -23,9 +23,10 @@ enum AgentIcons {
             "Codex": "com.openai.codex",
             "DeepSeek": "com.deepseek.dsh",
             "Antigravity": "com.google.antigravity",
+            "WorkBuddy": "com.tencent.workbuddy.mac",
         ]
         // 没有固定 bundle id 的，按 app 名字找
-        let appNames: [String: String] = ["Cursor": "Cursor"]
+        let appNames: [String: String] = ["Cursor": "Cursor", "ZCode": "ZCode"]
         // 自定义 agent：登记时指定的 app（bundle id 或 .app 路径）
         let custom = CustomAgents.agent(name: agentName)?.app.flatMap { app -> URL? in
             app.hasSuffix(".app") ? URL(fileURLWithPath: (app as NSString).expandingTildeInPath)

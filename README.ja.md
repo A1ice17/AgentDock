@@ -2,7 +2,7 @@
 
 <h1 align="center">AgentDock</h1>
 
-<p align="center">この Mac の AI コーディングエージェントの状態をひと目で確認できる macOS メニューバーウィジェット<br>誰が作業中か、どこまで進んだか、誰があなたの承認を待っているか</p>
+<p align="center">ローカルの AI コーディングエージェントの状態をひと目で確認できる macOS メニューバー / Windows タスクトレイのウィジェット<br>誰が作業中か、どこまで進んだか、誰があなたの承認を待っているか</p>
 
 <p align="center"><a href="README.md">中文</a> · <a href="README.en.md">English</a> · 日本語</p>
 
@@ -31,11 +31,13 @@ Claude Code、Codex、Gemini CLI……と複数のセッションを同時に開
 | Cursor | ✓ | ✓ | |
 | GitHub Copilot CLI | ✓ | ✓ | |
 | OpenCode | ✓ | ✓ | |
+| WorkBuddy（Tencent） | ✓ | ✓ | ✓ |
+| ZCode（Zhipu） | ✓ | ✓ | ✓ |
 | 自作のエージェント / ハーネス | ✓ | ✓ | |
 
 - **セッション状態**：各エージェント公式の hook の仕組みから「開始・ツール呼び出し・確認待ち・終了」などのイベントを受け取ります
 - **進捗報告**：ローカルの MCP ツール `report_progress` を入れると、エージェント自身が「何ステップ目 / 全何ステップ」を報告します
-- Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity の対応は公式ドキュメントに沿って実装し、模擬イベントでテスト済みですが、実際のセッションでの検証はまだ十分ではありません。問題があれば issue をお願いします
+- Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity、WorkBuddy、ZCode の対応は公式ドキュメントに沿って実装し、模擬イベントでテスト済みですが、実際のセッションでの検証はまだ十分ではありません。問題があれば issue をお願いします
 
 ## インストール
 
@@ -53,6 +55,35 @@ open build/AgentDock.app
 継続して使う場合は、`build/AgentDock.app` を「アプリケーション」フォルダに移動し、AgentDock の設定で「ログイン時に起動」をオンにしてください。
 
 > アプリはローカルの ad-hoc 署名です。ほかの人からビルド済みのアプリを受け取った場合、初回起動時に macOS にブロックされることがあります。Finder で右クリック →「開く」を選んでください。
+
+## Windows 版
+
+`windows/` フォルダは Windows x64 版（Electron）です。機能は Mac 版と同じで、トレイアイコンとトレイのパネル、フローティングウィンドウ、あなたが必要なときのポップアップ（タスクバーの隅に表示）、メインウィンドウ、初回ガイド、3 言語、通知音、AgentDock からの承認 / 拒否、進捗報告ツール、独自のエージェント（`agentdock://` リンク）に対応しています。
+
+**ダウンロード**：GitHub の Releases（または Actions の最新「Windows build」の成果物）から：
+
+- `AgentDock-<バージョン>-win-x64-setup.exe`：インストーラー。現在のユーザーにインストールし、管理者権限は不要です
+- `AgentDock-<バージョン>-win-x64-portable.exe`：ポータブル版。そのまま実行できます
+
+コード署名がないため、初回は SmartScreen が「Windows によって PC が保護されました」と表示することがあります。「詳細情報 → 実行」を選んでください。Windows 10 1803 以降が必要です（標準の `curl.exe` を使います）。
+
+**自分でビルドする**（Node.js 20 以上。macOS / Linux からのクロスビルドも可能）：
+
+```bash
+cd windows
+npm ci
+npm test            # 自己テスト：一時フォルダで各エージェントを接続 / 解除し、イベントと承認を再現
+npm run dist        # dist/ にインストーラーとポータブル版を作成
+```
+
+Mac 版との違い：
+
+- メニューバーの代わりにタスクトレイを使います。左クリックでパネル、右クリックでメニュー。アイコンが「^」の中に隠れたら、タスクバーの設定で表示に固定してください
+- hook の転送スクリプトは `%USERPROFILE%\.agentdock\agentdock-hook.cmd`（Windows 標準の `curl.exe` を使用）。進捗報告ツールは `AgentDock.exe` が直接実行します
+- カードをクリックすると、そのセッションのターミナルのウィンドウを最前面に出します（Windows Terminal、VS Code、Cursor、WezTerm、Git Bash など）
+- コマンドライン：`AgentDock.exe --status`、`--connect <agent>`、`--disconnect <agent>`、`--connect-mcp <agent>`、`--connect-custom "agentdock://connect?..."`
+
+> Windows 版は Mac 版から移植したもので、自己テストと画面は macOS 上で確認済みですが、実際の Windows PC ではまだ十分に検証していません。問題があれば issue をお寄せください。
 
 ## 使い方
 
@@ -82,7 +113,7 @@ open build/AgentDock.app
 
 ### 3. 承認 / 拒否
 
-Claude Code、Codex、Qwen Code が権限を求めると、AgentDock は実行しようとしているコマンドをカードで表示します：
+Claude Code、Codex、Qwen Code、WorkBuddy、ZCode が権限を求めると、AgentDock は実行しようとしているコマンドをカードで表示します：
 
 - 「承認」または「拒否」を押すと、結果がそのままエージェントに返ります。ターミナルに切り替える必要はありません
 - 「ターミナルで対応」を押すか、待ち時間（既定 30 秒、設定で変更可）内に操作しなければターミナルに戻り、エージェントがいつも通りターミナルで確認します
@@ -142,7 +173,7 @@ $APP --connect-custom "agentdock://connect?name=..."
 $APP --disconnect-custom <id>
 ```
 
-エージェント名：`claude` `codex` `gemini` `kimi` `deepseek` `antigravity` `cursor` `copilot` `qwen` `opencode`。
+エージェント名：`claude` `codex` `gemini` `kimi` `deepseek` `antigravity` `cursor` `copilot` `qwen` `opencode` `workbuddy` `zcode`。
 
 ## アンインストール
 
@@ -176,7 +207,7 @@ $APP --disconnect-custom <id>
 
 issue と PR を歓迎します。特に：
 
-- Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity の実際のセッションでの検証
+- Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity、WorkBuddy、ZCode の実際のセッションでの検証
 - 対応エージェントの追加
 - 英語・日本語訳の改善（`Sources/AgentDock/Translations.swift`。変更後に `python3 scripts/check-translations.py` を実行）
 

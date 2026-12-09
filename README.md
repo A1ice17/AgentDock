@@ -2,7 +2,7 @@
 
 <h1 align="center">AgentDock</h1>
 
-<p align="center">macOS 菜单栏小组件：一眼看清本机所有 AI 编程 agent 的状态<br>谁在工作、做到哪了、谁在等你批准</p>
+<p align="center">macOS 菜单栏 / Windows 托盘小组件：一眼看清本机所有 AI 编程 agent 的状态<br>谁在工作、做到哪了、谁在等你批准</p>
 
 <p align="center">中文 · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a></p>
 
@@ -31,11 +31,13 @@
 | Cursor | ✓ | ✓ | |
 | GitHub Copilot CLI | ✓ | ✓ | |
 | OpenCode | ✓ | ✓ | |
+| WorkBuddy（腾讯） | ✓ | ✓ | ✓ |
+| ZCode（智谱） | ✓ | ✓ | ✓ |
 | 你自己的 agent / harness | ✓ | ✓ | |
 
 - **会话状态**：通过各家官方的 hook 机制拿到「开始、调用工具、等你确认、结束」等事件
 - **进度汇报**：给 agent 装一个本地 MCP 工具 `report_progress`，让它主动报告「第几步 / 共几步」
-- Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity 的接入是按官方文档实现的，已用模拟事件测试，还没在真实会话里大量验证。遇到问题欢迎提 issue
+- Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity、WorkBuddy、ZCode 的接入是按官方文档实现的，已用模拟事件测试，还没在真实会话里大量验证。遇到问题欢迎提 issue
 
 ## 安装
 
@@ -53,6 +55,35 @@ open build/AgentDock.app
 想长期使用，可以把 `build/AgentDock.app` 拖进「应用程序」文件夹，再在 AgentDock 的设置里打开「开机自动启动」。
 
 > app 使用本地 ad-hoc 签名。如果从别人那里拿到编译好的 app，第一次打开时 macOS 可能拦截，在 Finder 里右键 → 打开即可。
+
+## Windows 版
+
+`windows/` 目录里是 Windows x64 版（Electron），功能和 Mac 版一致：托盘图标 + 托盘面板、置顶浮窗、需要你时的弹窗（贴着任务栏角落）、主窗口、首次引导、三种语言、提示音、在 AgentDock 里批准 / 拒绝、进度汇报工具、自定义 agent（`agentdock://` 链接）。
+
+**下载**：在 GitHub 的 Releases（或 Actions 里最新一次「Windows build」的产物）下载：
+
+- `AgentDock-<版本>-win-x64-setup.exe`：安装版，装在当前用户下，不需要管理员权限
+- `AgentDock-<版本>-win-x64-portable.exe`：免安装版，双击就能用
+
+安装包没有代码签名，第一次打开时 SmartScreen 可能提示「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」即可。需要 Windows 10 1803 或更高版本（要用系统自带的 `curl.exe`）。
+
+**自己编译**（需要 Node.js 20+，在 macOS / Linux 上也能交叉编译）：
+
+```bash
+cd windows
+npm ci
+npm test            # 自检：在临时目录里接入 / 断开每个 agent，模拟事件和批准
+npm run dist        # 生成 dist/ 里的安装版和免安装版
+```
+
+和 Mac 版的区别：
+
+- 菜单栏换成任务栏托盘：左键打开面板，右键是菜单。托盘图标被收进「^」里时，可以在任务栏设置里把它固定出来
+- hook 转发脚本是 `%USERPROFILE%\.agentdock\agentdock-hook.cmd`（用 Windows 自带的 `curl.exe`）；进度汇报工具由 `AgentDock.exe` 直接运行
+- 点卡片会把会话所在的终端窗口提到最前（Windows Terminal、VS Code、Cursor、WezTerm、Git Bash 等）
+- 命令行：`AgentDock.exe --status`、`--connect <agent>`、`--disconnect <agent>`、`--connect-mcp <agent>`、`--connect-custom "agentdock://connect?..."`
+
+> Windows 版是从 Mac 版移植过来的，自检和界面都在 macOS 上测过，还没在真实的 Windows 电脑上大量验证。遇到问题欢迎提 issue。
 
 ## 使用手册
 
@@ -82,7 +113,7 @@ open build/AgentDock.app
 
 ### 3. 批准 / 拒绝
 
-Claude Code、Codex、Qwen Code 请求权限时，AgentDock 会弹出卡片，显示要执行的命令：
+Claude Code、Codex、Qwen Code、WorkBuddy、ZCode 请求权限时，AgentDock 会弹出卡片，显示要执行的命令：
 
 - 点 **批准** 或 **拒绝**，结果直接回给 agent，不用切回终端
 - 点 **去终端处理**，或在等待时长内（默认 30 秒，可在设置里改）没操作，就交回终端，agent 照常在终端里问你
@@ -142,7 +173,7 @@ $APP --connect-custom "agentdock://connect?name=..."
 $APP --disconnect-custom <id>
 ```
 
-agent 名：`claude` `codex` `gemini` `kimi` `deepseek` `antigravity` `cursor` `copilot` `qwen` `opencode`。
+agent 名：`claude` `codex` `gemini` `kimi` `deepseek` `antigravity` `cursor` `copilot` `qwen` `opencode` `workbuddy` `zcode`。
 
 ## 卸载
 
@@ -176,7 +207,7 @@ agent 的 MCP  ─► AgentDock --mcp <agent>（report_progress）─┘
 
 欢迎提 issue 和 PR，尤其是：
 
-- 在真实会话里验证 Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity 的接入
+- 在真实会话里验证 Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity、WorkBuddy、ZCode 的接入
 - 接入更多 agent
 - 改进英文 / 日文翻译（`Sources/AgentDock/Translations.swift`，改完跑 `python3 scripts/check-translations.py`）
 
