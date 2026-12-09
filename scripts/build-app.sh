@@ -6,10 +6,14 @@ cd "$(dirname "$0")/.."
 # UNIVERSAL=1：同时编 Apple 芯片和 Intel（发布用）；默认只编本机架构，快
 if [ "${UNIVERSAL:-0}" = "1" ]; then
   # 分别编两个架构再合并（只装了 Command Line Tools 也能用）
-  swift build -c release --triple arm64-apple-macosx14.0
-  swift build -c release --triple x86_64-apple-macosx14.0
+  # 两个架构各用独立的构建目录，避免缓存互相干扰
+  BINS=()
+  for T in arm64-apple-macosx14.0 x86_64-apple-macosx14.0; do
+    swift build -c release --triple "$T" --scratch-path ".build/u-${T%%-*}"
+    BINS+=("$(swift build -c release --triple "$T" --scratch-path ".build/u-${T%%-*}" --show-bin-path)/AgentDock")
+  done
   BIN=.build/AgentDock-universal
-  lipo -create -output "$BIN" .build/arm64-apple-macosx/release/AgentDock .build/x86_64-apple-macosx/release/AgentDock
+  lipo -create -output "$BIN" "${BINS[@]}"
 else
   swift build -c release
   BIN=.build/release/AgentDock
@@ -33,8 +37,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleExecutable</key><string>AgentDock</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>0.2.1</string>
+  <key>CFBundleVersion</key><string>3</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>CFBundleURLTypes</key>

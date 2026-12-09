@@ -462,6 +462,8 @@ const CodexTrust = {
     for (const line of text.replace(/\r\n/g, '\n').split('\n')) {
       const t = line.trim()
       if (t.startsWith('[')) skipping = headers.has(t)
+      // 注释不属于我们写的信任表（比如紧跟着的 # >>> agentdock-mcp 标记），删到这里为止
+      else if (t.startsWith('#')) skipping = false
       if (!skipping) out.push(line)
     }
     let r = out.join('\n')
@@ -524,5 +526,5 @@ module.exports = {
   AGENTS, IDS, hookScriptPath, hookCommand, hookScript, installScript, refreshScriptIfInstalled,
   isConnected, changeSummary, connect, disconnect, codexHome, workbuddyHome, copilotHome,
   kimiHome, opencodeDir, antigravityDir, antigravityEnsurePlugin, antigravityCleanUp, dshHooksFile, yamlString,
-  zcodeHome, opencodeRefreshIfInstalled, programs,
+  zcodeHome, opencodeRefreshIfInstalled, programs, CodexTrust,
 }

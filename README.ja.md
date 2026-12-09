@@ -43,6 +43,30 @@ Claude Code、Codex、Gemini CLI……と複数のセッションを同時に開
 
 ## インストール
 
+### エージェントにインストールしてもらう
+
+Claude Code や Codex など、使っているコーディングエージェントに次の一文を送ってください：
+
+```
+AgentDock をインストールして：https://github.com/A1ice17/AgentDock/blob/main/docs/install-with-agent.md の手順に従って。
+```
+
+エージェントが接続するエージェントを確認してから、ダウンロード・インストール・接続を行い、結果を報告します。
+
+自分で 1 行のコマンドを実行することもできます（`--connect auto` はこのコンピューターにある全エージェントを接続、`--mcp` は進捗報告も接続。オプションなしならインストールのみ）：
+
+```bash
+# macOS
+curl -fsSL https://raw.githubusercontent.com/A1ice17/AgentDock/main/scripts/install.sh | bash -s -- --connect auto --mcp
+```
+
+```powershell
+# Windows（PowerShell）
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/A1ice17/AgentDock/main/scripts/install.ps1))) -Connect auto -Mcp
+```
+
+### 手動インストール
+
 **ダウンロード**：[Releases](https://github.com/A1ice17/AgentDock/releases) から `AgentDock-<バージョン>-macos-universal.zip`（Apple シリコンと Intel の両対応）をダウンロードし、解凍した `AgentDock.app` を「アプリケーション」に移動します。公証されていないため、初回は Finder で右クリック → 開く を選んでください。macOS 14 以降が必要です。
 
 **自分でビルドする**：macOS 14 以降と、Xcode または Command Line Tools（Swift 5.10 以降）が必要です。

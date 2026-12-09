@@ -558,6 +558,8 @@ enum CodexTrust {
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             let t = line.trimmingCharacters(in: .whitespaces)
             if t.hasPrefix("[") { skipping = headers.contains(t) }
+            // 注释不属于我们写的信任表（比如紧跟着的 # >>> agentdock-mcp 标记），删到这里为止
+            else if t.hasPrefix("#") { skipping = false }
             if !skipping { out.append(line) }
         }
         var result = out.joined(separator: "\n")

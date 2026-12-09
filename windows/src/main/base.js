@@ -168,6 +168,11 @@ function textBlock(file, marker, block, markdown = false) {
   for (const line of lines) {
     if (line.startsWith(`${open}>>> ${marker}`)) { skipping = true; continue }
     if (skipping) { if (line.startsWith(end)) skipping = false; continue }
+    if (line.startsWith(end)) {
+      // 开头标记丢了的残缺块：连同上方紧挨着的内容一起删掉，免得重复写入（TOML 里会变成重复的键）
+      while (out.length && out[out.length - 1].trim()) out.pop()
+      continue
+    }
     out.push(line)
   }
   let text = out.join('\n')

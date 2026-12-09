@@ -43,6 +43,30 @@
 
 ## 安装
 
+### 让 agent 帮你安装
+
+把下面这句话发给 Claude Code、Codex 等任意一个编程 agent：
+
+```
+帮我安装 AgentDock：按 https://github.com/A1ice17/AgentDock/blob/main/docs/install-with-agent.md 的步骤操作。
+```
+
+agent 会先问你要接入哪些 agent，然后下载、安装、接入，最后告诉你结果。
+
+也可以自己运行一行命令（`--connect auto` 表示接入本机已安装的全部 agent，`--mcp` 表示同时接入进度汇报；不加参数就只安装）：
+
+```bash
+# macOS
+curl -fsSL https://raw.githubusercontent.com/A1ice17/AgentDock/main/scripts/install.sh | bash -s -- --connect auto --mcp
+```
+
+```powershell
+# Windows（PowerShell）
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/A1ice17/AgentDock/main/scripts/install.ps1))) -Connect auto -Mcp
+```
+
+### 手动安装
+
 **直接下载**：在 [Releases](https://github.com/A1ice17/AgentDock/releases) 下载 `AgentDock-<版本>-macos-universal.zip`（Apple 芯片和 Intel 通用），解压后把 `AgentDock.app` 拖进「应用程序」。app 没有经过苹果公证，第一次打开时在 Finder 里右键 → 打开。需要 macOS 14 或更高版本。
 
 **自己编译**：需要 macOS 14 或更高版本，以及 Xcode 或 Command Line Tools（Swift 5.10+）。

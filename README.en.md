@@ -43,6 +43,30 @@ Everything runs locally: agents send events through hooks to `127.0.0.1:47321`. 
 
 ## Installation
 
+### Let an agent install it
+
+Send this to Claude Code, Codex or any other coding agent:
+
+```
+Install AgentDock for me: follow the steps in https://github.com/A1ice17/AgentDock/blob/main/docs/install-with-agent.md
+```
+
+The agent asks which agents to connect, then downloads, installs, connects and reports back.
+
+Or run one line yourself (`--connect auto` connects every agent installed on this computer, `--mcp` also connects the progress tool; with no options it only installs):
+
+```bash
+# macOS
+curl -fsSL https://raw.githubusercontent.com/A1ice17/AgentDock/main/scripts/install.sh | bash -s -- --connect auto --mcp
+```
+
+```powershell
+# Windows (PowerShell)
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/A1ice17/AgentDock/main/scripts/install.ps1))) -Connect auto -Mcp
+```
+
+### Manual install
+
 **Download** `AgentDock-<version>-macos-universal.zip` (Apple silicon and Intel) from [Releases](https://github.com/A1ice17/AgentDock/releases), unzip it and drag `AgentDock.app` into Applications. The app isn't notarized, so the first time, right-click it in Finder → Open. Requires macOS 14 or later.
 
 **Build it yourself**: requires macOS 14 or later and Xcode or the Command Line Tools (Swift 5.10+).

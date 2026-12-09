@@ -58,4 +58,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "AgentDock $GITHUB_REF_NAME"
+          # 固定文件名的一份，安装脚本从 releases/latest/download/ 下载
+          cp dist/AgentDock-*-win-x64-setup.exe dist/AgentDock-win-x64-setup.exe
           gh release upload "$GITHUB_REF_NAME" dist/*.exe --clobber

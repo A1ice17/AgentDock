@@ -44,7 +44,7 @@ enum MCPServer {
                 reply(id, result: [
                     "protocolVersion": version,
                     "capabilities": ["tools": [String: Any]()],
-                    "serverInfo": ["name": "agentdock", "version": "0.2.0"],
+                    "serverInfo": ["name": "agentdock", "version": "0.2.1"],
                     "instructions": instructions,
                 ])
             case "ping":

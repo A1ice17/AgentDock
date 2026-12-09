@@ -303,6 +303,14 @@ open "agentdock://connect?name=My%20Agent&hooks=~/.myagent/settings.json&mcp=~/.
 - **踩坑**：Node 26 下 electron 的 postinstall 解压会静默失败（dist 里只有 LICENSES），手动 `ditto -x -k ~/Library/Caches/electron/*/electron-*.zip node_modules/electron/dist` 并写 `path.txt` 即可；`document.body` 加的 class 不能和组件 class 同名（`panel` 撞了）；Electron 里 `fetch('file://…')` 不行，翻译表走 IPC
 - **没在真机验证的**：Git Bash 下执行 `.cmd` hook、Codex 在 Windows 上的 hooks/信任流程（`codex app-server`）、Antigravity 插件里 `./agentdock-hook.cmd`、各家 Windows 安装目录（logo 查找）、托盘面板贴任务栏的位置
 
+## 6.4.9 一键安装 / 让 agent 安装（0.2.1，2026-12-09）
+
+- `scripts/install.sh`（macOS）、`scripts/install.ps1`（Windows）：下载最新 Release → 安装 → 按 `--connect none|auto|列表` 和 `--mcp` 接入 → 打开。下载顺序：`--from` 本地文件 → 已登录的 `gh`（私有仓库也能下）→ `releases/latest/download/` 公开地址。所以 Release 里每个安装包都要再传一份**固定文件名**（`AgentDock-macos-universal.zip`、`AgentDock-win-x64-setup.exe`），CI 已经会传
+- `docs/install-with-agent.md` 是写给 agent 看的步骤（先问用户接哪些、跑脚本、看状态表、提醒重启 agent），README 里给用户一句可以复制给 agent 的话
+- **install.ps1 必须保持纯 ASCII**：`irm | iex` 会保留 UTF-8 BOM（BOM 会让 `param()` 解析失败），而 Windows PowerShell 5.1 用 `-File` 运行时把不带 BOM 的文件当 ANSI 读（中文会破坏引号）。只有 ASCII 两种方式都行
+- install.sh 里变量后面紧跟中文时要写 `${VAR}`，否则在部分 locale 下 bash 会把中文字节当成变量名的一部分（`set -u` 直接报错）
+- **0.2.1 修的坑**：重新标记 Codex hook 信任时，删除旧 `[hooks.state.*]` 表会把紧跟其后的 `# >>> agentdock-mcp` 注释一起删掉；下次接入进度汇报找不到开头标记，又追加一整块 → `[mcp_servers.agentdock]` 重复 → Codex 整份 config.toml 读不进去（hooks/list 返回 `duplicate key`）。修法：删表遇到注释行就停；写入带标记的块时，发现只剩结尾标记的残缺块，就连同上方紧挨着的内容一起删掉再写（已坏的配置会被自动修好）。两个平台都改了，selftest 有回归用例
+
 ## 6.5 设计稿
 
 - 设计稿（Illustrator 文件、PDF、画布源文件）只留在作者本地，不放进仓库：里面有各家 agent 的官方 logo 图片

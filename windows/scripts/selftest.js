@@ -132,6 +132,25 @@ async function main() {
     assert.strictEqual(C.all().length, 0)
   })
 
+  console.log('codex config.toml')
+  await check('removing trust tables keeps the MCP block marker that follows them', () => {
+    const key = 'C:\\x\\hooks.json:stop:0:0'
+    const text = 'model = "x"\n\n[hooks.state."' + A.CodexTrust.escape(key) + '"]\ntrusted_hash = "sha256:1"\n\n# >>> agentdock-mcp (AgentDock 自动添加，断开时会移除)\n[mcp_servers.agentdock]\ncommand = "a"\n# <<< agentdock-mcp\n'
+    const r = A.CodexTrust.removeTables(text, [key])
+    assert.ok(!r.includes('hooks.state'), r)
+    assert.ok(r.includes('# >>> agentdock-mcp'), r)
+    assert.ok(r.includes('[mcp_servers.agentdock]'), r)
+  })
+  await check('a block that lost its start marker is replaced, not duplicated', () => {
+    const f = path.join(tmp, 'orphan.toml')
+    fs.writeFileSync(f, 'model = "x"\n\n[mcp_servers.agentdock]\ncommand = "old"\n# <<< agentdock-mcp\n\n[other]\na = 1\n')
+    B.textBlock(f, 'agentdock-mcp', '[mcp_servers.agentdock]\ncommand = "new"')
+    const t = fs.readFileSync(f, 'utf8')
+    assert.strictEqual(t.split('[mcp_servers.agentdock]').length - 1, 1, t)
+    assert.ok(t.includes('command = "new"') && !t.includes('command = "old"'), t)
+    assert.ok(t.includes('[other]\na = 1') && t.includes('model = "x"'), t)
+  })
+
   console.log('sessions')
   const { Store } = require('../src/main/store')
   const store = new Store()

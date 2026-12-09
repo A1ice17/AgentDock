@@ -336,6 +336,11 @@ enum TOMLBlock {
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             if line.hasPrefix("\(open)>>> \(marker)") { skipping = true; continue }
             if skipping { if line.hasPrefix(end) { skipping = false }; continue }
+            if line.hasPrefix(end) {
+                // 开头标记丢了的残缺块：连同上方紧挨着的内容一起删掉，免得重复写入（TOML 里会变成重复的键）
+                while let last = out.last, !last.trimmingCharacters(in: .whitespaces).isEmpty { out.removeLast() }
+                continue
+            }
             out.append(line)
         }
         text = out.joined(separator: "\n")

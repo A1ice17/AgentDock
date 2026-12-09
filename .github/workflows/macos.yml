@@ -2,13 +2,11 @@
 # 推 v* 标签时把 zip 附到对应的 GitHub Release 上。
 name: macOS build
 
+# 私有仓库用 GitHub 的 Mac 机器需要付费额度，所以只在打标签和手动触发时运行。
+# 没有额度时，可以在本机运行 UNIVERSAL=1 ./scripts/build-app.sh 后手动上传。
 on:
   push:
-    branches: [main]
     tags: ['v*']
-    paths: ['Sources/**', 'Package.swift', 'Resources/**', 'scripts/build-app.sh', '.github/workflows/macos.yml']
-  pull_request:
-    paths: ['Sources/**', 'Package.swift', 'scripts/build-app.sh', '.github/workflows/macos.yml']
   workflow_dispatch:
 
 permissions:
@@ -33,6 +31,8 @@ jobs:
           lipo -archs build/AgentDock.app/Contents/MacOS/AgentDock
           NAME="AgentDock-$VER-macos-universal.zip"
           ditto -c -k --sequesterRsrc --keepParent build/AgentDock.app "$NAME"
+          # 固定文件名的一份，安装脚本从 releases/latest/download/ 下载
+          cp "$NAME" AgentDock-macos-universal.zip
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
@@ -47,4 +47,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "AgentDock $GITHUB_REF_NAME"
-          gh release upload "$GITHUB_REF_NAME" "${{ steps.zip.outputs.name }}" --clobber
+          gh release upload "$GITHUB_REF_NAME" "${{ steps.zip.outputs.name }}" AgentDock-macos-universal.zip --clobber
