@@ -1,0 +1,50 @@
+# Mac 版：编译通用版（Apple 芯片 + Intel）的 AgentDock.app → 打成 zip → 上传。
+# 推 v* 标签时把 zip 附到对应的 GitHub Release 上。
+name: macOS build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['Sources/**', 'Package.swift', 'Resources/**', 'scripts/build-app.sh', '.github/workflows/macos.yml']
+  pull_request:
+    paths: ['Sources/**', 'Package.swift', 'scripts/build-app.sh', '.github/workflows/macos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Translations complete
+        run: python3 scripts/check-translations.py
+
+      - name: Build AgentDock.app (universal)
+        run: UNIVERSAL=1 ./scripts/build-app.sh
+
+      - name: Zip
+        id: zip
+        run: |
+          VER=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' build/AgentDock.app/Contents/Info.plist)
+          lipo -archs build/AgentDock.app/Contents/MacOS/AgentDock
+          NAME="AgentDock-$VER-macos-universal.zip"
+          ditto -c -k --sequesterRsrc --keepParent build/AgentDock.app "$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AgentDock-macos-universal
+          path: ${{ steps.zip.outputs.name }}
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "AgentDock $GITHUB_REF_NAME"
+          gh release upload "$GITHUB_REF_NAME" "${{ steps.zip.outputs.name }}" --clobber

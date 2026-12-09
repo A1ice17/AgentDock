@@ -41,7 +41,9 @@ Everything runs locally: agents send events through hooks to `127.0.0.1:47321`. 
 
 ## Installation
 
-Requires macOS 14 or later and Xcode or the Command Line Tools (Swift 5.10+).
+**Download** `AgentDock-<version>-macos-universal.zip` (Apple silicon and Intel) from [Releases](https://github.com/A1ice17/AgentDock/releases), unzip it and drag `AgentDock.app` into Applications. The app isn't notarized, so the first time, right-click it in Finder → Open. Requires macOS 14 or later.
+
+**Build it yourself**: requires macOS 14 or later and Xcode or the Command Line Tools (Swift 5.10+).
 
 ```bash
 git clone https://github.com/A1ice17/AgentDock.git

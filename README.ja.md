@@ -41,7 +41,9 @@ Claude Code、Codex、Gemini CLI……と複数のセッションを同時に開
 
 ## インストール
 
-macOS 14 以降と、Xcode または Command Line Tools（Swift 5.10 以降）が必要です。
+**ダウンロード**：[Releases](https://github.com/A1ice17/AgentDock/releases) から `AgentDock-<バージョン>-macos-universal.zip`（Apple シリコンと Intel の両対応）をダウンロードし、解凍した `AgentDock.app` を「アプリケーション」に移動します。公証されていないため、初回は Finder で右クリック → 開く を選んでください。macOS 14 以降が必要です。
+
+**自分でビルドする**：macOS 14 以降と、Xcode または Command Line Tools（Swift 5.10 以降）が必要です。
 
 ```bash
 git clone https://github.com/A1ice17/AgentDock.git

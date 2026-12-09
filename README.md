@@ -41,7 +41,9 @@
 
 ## 安装
 
-需要 macOS 14 或更高版本，以及 Xcode 或 Command Line Tools（Swift 5.10+）。
+**直接下载**：在 [Releases](https://github.com/A1ice17/AgentDock/releases) 下载 `AgentDock-<版本>-macos-universal.zip`（Apple 芯片和 Intel 通用），解压后把 `AgentDock.app` 拖进「应用程序」。app 没有经过苹果公证，第一次打开时在 Finder 里右键 → 打开。需要 macOS 14 或更高版本。
+
+**自己编译**：需要 macOS 14 或更高版本，以及 Xcode 或 Command Line Tools（Swift 5.10+）。
 
 ```bash
 git clone https://github.com/A1ice17/AgentDock.git

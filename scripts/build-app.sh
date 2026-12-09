@@ -3,12 +3,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release
+# UNIVERSAL=1：同时编 Apple 芯片和 Intel（发布用）；默认只编本机架构，快
+if [ "${UNIVERSAL:-0}" = "1" ]; then
+  # 分别编两个架构再合并（只装了 Command Line Tools 也能用）
+  swift build -c release --triple arm64-apple-macosx14.0
+  swift build -c release --triple x86_64-apple-macosx14.0
+  BIN=.build/AgentDock-universal
+  lipo -create -output "$BIN" .build/arm64-apple-macosx/release/AgentDock .build/x86_64-apple-macosx/release/AgentDock
+else
+  swift build -c release
+  BIN=.build/release/AgentDock
+fi
 
 APP="build/AgentDock.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/AgentDock "$APP/Contents/MacOS/AgentDock"
+cp "$BIN" "$APP/Contents/MacOS/AgentDock"
 [ -f Resources/AppIcon.icns ] || bash scripts/make-icon.sh
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
