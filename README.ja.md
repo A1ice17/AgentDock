@@ -1,0 +1,189 @@
+<p align="center"><img src="Resources/AppIcon-1024.png" width="128" alt="AgentDock のアイコン"></p>
+
+<h1 align="center">AgentDock</h1>
+
+<p align="center">この Mac の AI コーディングエージェントの状態をひと目で確認できる macOS メニューバーウィジェット<br>誰が作業中か、どこまで進んだか、誰があなたの承認を待っているか</p>
+
+<p align="center"><a href="README.md">中文</a> · <a href="README.en.md">English</a> · 日本語</p>
+
+---
+
+Claude Code、Codex、Gemini CLI……と複数のセッションを同時に開いていると、どれが確認を待っていて、どれが終わったのか分かりにくくなります。AgentDock はそれらをメニューバーと小さな常に最前面のウインドウにまとめます：
+
+- **対応待ち**：シャンパン色のハイライト、メニューバーのアイコンが跳ねる、ポップアップと通知音。一部のエージェントはポップアップからそのまま「承認 / 拒否」できます
+- **作業中**：ミントグリーン。進捗に合わせてカードの背景が満ち、今のステップを表示します
+- **完了**：小さなバナーを表示し、4 秒後に自動で消えます
+- カードをクリックすると、そのセッションが動いているターミナルに戻ります
+
+すべてローカルで動作します。エージェントは hook 経由で `127.0.0.1:47321` にイベントを送ります。ネット接続もデータのアップロードもしません。
+
+## 対応エージェント
+
+| エージェント | セッション状態 | 進捗報告 | AgentDock で承認 |
+|---|:-:|:-:|:-:|
+| Claude Code | ✓ | ✓ | ✓ |
+| Codex（CLI とデスクトップアプリ） | ✓ | ✓ | ✓ |
+| Qwen Code | ✓ | ✓ | ✓ |
+| Gemini CLI | ✓ | ✓ | |
+| Kimi Code | ✓ | ✓ | |
+| DeepSeek Harness | ✓ | ✓ | |
+| Google Antigravity | ✓ | ✓ | |
+| Cursor | ✓ | ✓ | |
+| GitHub Copilot CLI | ✓ | ✓ | |
+| OpenCode | ✓ | ✓ | |
+| 自作のエージェント / ハーネス | ✓ | ✓ | |
+
+- **セッション状態**：各エージェント公式の hook の仕組みから「開始・ツール呼び出し・確認待ち・終了」などのイベントを受け取ります
+- **進捗報告**：ローカルの MCP ツール `report_progress` を入れると、エージェント自身が「何ステップ目 / 全何ステップ」を報告します
+- Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity の対応は公式ドキュメントに沿って実装し、模擬イベントでテスト済みですが、実際のセッションでの検証はまだ十分ではありません。問題があれば issue をお願いします
+
+## インストール
+
+macOS 14 以降と、Xcode または Command Line Tools（Swift 5.10 以降）が必要です。
+
+```bash
+git clone https://github.com/A1ice17/AgentDock.git
+cd AgentDock
+./scripts/build-app.sh          # build/AgentDock.app を生成
+open build/AgentDock.app
+```
+
+初回起動時はようこそガイドが表示され、言語の選択、接続するエージェントの選択、通知方法の選択を順に案内します。あとから「設定 → 情報 → ようこそガイド」で開き直せます。
+
+継続して使う場合は、`build/AgentDock.app` を「アプリケーション」フォルダに移動し、AgentDock の設定で「ログイン時に起動」をオンにしてください。
+
+> アプリはローカルの ad-hoc 署名です。ほかの人からビルド済みのアプリを受け取った場合、初回起動時に macOS にブロックされることがあります。Finder で右クリック →「開く」を選んでください。
+
+## 使い方
+
+### 1. エージェントを接続する
+
+メニューバーのアイコンをクリックし、パネル右上のメニューから「エージェント接続…」を選びます（メインウインドウの接続ページが開きます）：
+
+1. この Mac にインストールされているエージェントが一覧に表示されます
+2. 「接続」を押すと、どの設定ファイルに何を追加するかを先に確認できます
+3. 確認すると、AgentDock は**元のファイルをバックアップ**（`<元のファイル>.agentdock-backup-<日時>`）してから、`agentdock` の印が付いた項目だけを追加します。既存の設定には触れません
+4. 下の「進捗報告（MCP）」は別途接続します。入れるとエージェントが何ステップ目かを報告します
+
+接続**後に新しく始めた**セッションだけが表示されます（すでに開いているセッションは設定を読み直しません）。Codex のデスクトップアプリは ⌘Q で終了してから開き直してください。
+
+いつでも「解除」でき、AgentDock は自分が追加した項目だけを削除します。
+
+### 2. 状態を見る
+
+| 場所 | 内容 |
+|---|---|
+| メニューバーのアイコン | 動いているエージェントのロゴを重ねて表示。対応待ちのロゴは跳ねて件数を表示 |
+| メニューバーのパネル | すべてのセッションを「対応待ち → 作業中 → 完了」の順に表示 |
+| フローティングウインドウ | ドラッグ可能で常に最前面。プラットフォームごとに 1 行で、カーソルを合わせるとセッションを表示。縦バーにも縮められます |
+| メインウインドウ | ホーム（対応待ちのカード・作業中・最近のアクティビティ）、すべてのセッション、エージェント接続、設定 |
+
+進捗：多くのエージェントは実際の進捗を報告しないため、AgentDock はステップ数から推定し、カードの背景の塗りだけで表します（パーセントは表示しません）。進捗報告を入れると、エージェント自身が報告した「4 / 7」を表示します。
+
+### 3. 承認 / 拒否
+
+Claude Code、Codex、Qwen Code が権限を求めると、AgentDock は実行しようとしているコマンドをカードで表示します：
+
+- 「承認」または「拒否」を押すと、結果がそのままエージェントに返ります。ターミナルに切り替える必要はありません
+- 「ターミナルで対応」を押すか、待ち時間（既定 30 秒、設定で変更可）内に操作しなければターミナルに戻り、エージェントがいつも通りターミナルで確認します
+- AgentDock が起動していなくても、エージェントの動作には影響しません
+
+ほかのエージェントも対応が必要なときはポップアップと通知音でお知らせしますが、対応はターミナルで行います。
+
+### 4. 自作のエージェントを接続する
+
+エージェントが Claude Code 形式の hook（JSON）か MCP に対応していれば、「エージェント接続 → カスタムエージェント → 追加」から登録できます。ユーザー向けに 1 行コマンドで接続することもできます：
+
+```bash
+open "agentdock://connect?name=My%20Agent&hooks=~/.myagent/settings.json&mcp=~/.myagent/mcp.json&rules=~/.myagent/AGENTS.md&app=com.example.myagent"
+```
+
+| パラメータ | 説明 |
+|---|---|
+| `name` | 必須。表示名 |
+| `id` | 任意。既定では name から生成 |
+| `hooks` | Claude Code 形式の hook 設定ファイル（JSON） |
+| `mcp` | MCP 設定ファイル：`.json` なら `mcpServers.agentdock`、`.toml` なら `[mcp_servers.agentdock]` に書き込み |
+| `rules` | グローバルルールファイル（Markdown）。「進捗を報告して」という一文を追加します |
+| `app` | アイコンに使うアプリ：bundle id または `.app` のパス |
+
+`hooks` と `mcp` の少なくとも一方が必要です。リンクを開くと、AgentDock は変更するファイルをダイアログで一覧表示し、確認するまで何も書き込みません。パスはホームフォルダ内に限られます。
+
+hook の仕組みがないプログラムからも、イベントを直接送れます：
+
+```bash
+curl -X POST http://127.0.0.1:47321/event \
+  -H 'X-AgentDock-Agent: myagent' -H 'Content-Type: application/json' \
+  -d '{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"/path/to/project","prompt":"ログインを修正"}'
+```
+
+イベントの形式は Claude Code の hook と同じです（`SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Notification`、`Stop`、`SessionEnd`）。
+
+### 5. 設定
+
+| セクション | 項目 |
+|---|---|
+| 一般 | 言語（システムに合わせる / 中文 / English / 日本語、切り替えるとすぐ反映）、ログイン時に起動、起動時にメインウインドウを開く |
+| フローティングウインドウ | 表示 / 非表示、起動時に表示、カーソルを合わせたときのセッション表示（横に表示 / その場で展開） |
+| 通知とサウンド | 通知の方法（AgentDock のポップアップ / システム通知 / ポップアップしない）、完了時にも通知、承認の待ち時間（10 / 20 / 30 秒）、通知音（クリア / システム / オフ、試聴可） |
+| プライバシーとデータ | 完了したセッションと最近のアクティビティを消去、`~/.agentdock` を Finder で表示 |
+| 情報 | バージョン、GitHub、ようこそガイドを開き直す |
+
+### 6. コマンドライン
+
+```bash
+APP=build/AgentDock.app/Contents/MacOS/AgentDock
+$APP --status                          # 各エージェントのインストール・接続状況
+$APP --connect claude                  # セッション状態を接続（hook）
+$APP --disconnect claude
+$APP --connect-mcp codex               # 進捗報告を接続（MCP）
+$APP --disconnect-mcp codex
+$APP --connect-custom "agentdock://connect?name=..."
+$APP --disconnect-custom <id>
+```
+
+エージェント名：`claude` `codex` `gemini` `kimi` `deepseek` `antigravity` `cursor` `copilot` `qwen` `opencode`。
+
+## アンインストール
+
+1. 「エージェント接続」ですべてのエージェントを解除（または `--disconnect` / `--disconnect-mcp`）
+2. AgentDock を終了してアプリを削除
+3. `~/.agentdock/` を削除（hook スクリプト、MCP 起動スクリプト、カスタムエージェントの登録）
+4. 設定も消す場合：`defaults delete local.agentdock`
+
+接続時に作られた `.agentdock-backup-*` のバックアップは、必要に応じて削除してください。
+
+## よくある質問
+
+**メニューバーにアイコンが見当たらない。** ノッチ付きの Mac でメニューバーが混んでいると、macOS が一部のアイコンをノッチの裏に隠します。フローティングウインドウを使うか、⌘ を押しながらメニューバーのアイコンをドラッグして並べ替えてください。
+
+**接続したのにセッションが表示されない。** 接続後に始めたセッションだけが表示されます。Codex のデスクトップアプリは完全に終了（⌘Q）してから開き直してください。Gemini CLI は信頼していないフォルダでは MCP ツールを無効にします（Gemini 側の仕様です）。
+
+**エージェントが遅くならない？** hook スクリプトはバックグラウンドで送信し、最大 1 秒しか待ちません。AgentDock が起動していなければすぐに静かに失敗します。AgentDock の返答を待つのは権限リクエストだけです（最大 30 秒、過ぎるとターミナルに戻ります）。
+
+## 仕組み
+
+```
+エージェントの hook ─► ~/.agentdock/agentdock-hook.sh <agent> ─► POST 127.0.0.1:47321/event
+エージェントの MCP  ─► AgentDock --mcp <agent>（report_progress）─┘
+                                                                 ▼
+                    AgentDock：セッション状態 → メニューバー / フローティングウインドウ / ポップアップ / メインウインドウ
+```
+
+ソースの構成、各エージェントの接続の詳細、ハマりどころは [DEVNOTES.md](DEVNOTES.md)（中国語）にまとめています。
+
+## コントリビュート
+
+issue と PR を歓迎します。特に：
+
+- Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity の実際のセッションでの検証
+- 対応エージェントの追加
+- 英語・日本語訳の改善（`Sources/AgentDock/Translations.swift`。変更後に `python3 scripts/check-translations.py` を実行）
+
+変更前に [DEVNOTES.md](DEVNOTES.md) を読んでください。エージェントを追加するときも同じ原則に従ってください：設定を変える前にバックアップし、`agentdock` の印が付いた項目だけを追加・削除する。
+
+## ライセンス
+
+[MIT](LICENSE)
+
+画面に表示する各エージェントのアイコンは、お使いの Mac にインストールされているアプリから読み込んでいます。リポジトリには含まれていません。各商標はそれぞれの所有者に帰属します。

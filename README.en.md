@@ -1,0 +1,189 @@
+<p align="center"><img src="Resources/AppIcon-1024.png" width="128" alt="AgentDock icon"></p>
+
+<h1 align="center">AgentDock</h1>
+
+<p align="center">A macOS menu bar widget that shows every local AI coding agent at a glance<br>who's working, how far along they are, and who's waiting for your approval</p>
+
+<p align="center"><a href="README.md">中文</a> · English · <a href="README.ja.md">日本語</a></p>
+
+---
+
+With several Claude Code, Codex, Gemini CLI… sessions open at once, it's hard to tell which one is waiting for you and which one has finished. AgentDock gathers them in the menu bar and a small always-on-top window:
+
+- **Needs you**: champagne highlight, a bouncing menu bar icon, a popup and a sound. For some agents you can click **Approve / Deny** right in the popup
+- **Working**: mint green; the card background fills up as progress is made and shows the current step
+- **Done**: a small banner that disappears after 4 seconds
+- Click any card to jump back to the terminal that session is running in
+
+Everything runs locally: agents send events through hooks to `127.0.0.1:47321`. No network access, nothing is uploaded.
+
+## Supported agents
+
+| Agent | Session status | Progress reporting | Approve in AgentDock |
+|---|:-:|:-:|:-:|
+| Claude Code | ✓ | ✓ | ✓ |
+| Codex (CLI and desktop app) | ✓ | ✓ | ✓ |
+| Qwen Code | ✓ | ✓ | ✓ |
+| Gemini CLI | ✓ | ✓ | |
+| Kimi Code | ✓ | ✓ | |
+| DeepSeek Harness | ✓ | ✓ | |
+| Google Antigravity | ✓ | ✓ | |
+| Cursor | ✓ | ✓ | |
+| GitHub Copilot CLI | ✓ | ✓ | |
+| OpenCode | ✓ | ✓ | |
+| Your own agent / harness | ✓ | ✓ | |
+
+- **Session status**: events such as "started", "tool call", "waiting for you" and "finished" come from each agent's official hook mechanism
+- **Progress reporting**: a local MCP tool `report_progress` lets the agent report "step X of Y" itself
+- Cursor, Copilot CLI, Qwen Code, OpenCode and Antigravity support follows their official docs and has been tested with simulated events, but not yet extensively in real sessions. Issues are welcome
+
+## Installation
+
+Requires macOS 14 or later and Xcode or the Command Line Tools (Swift 5.10+).
+
+```bash
+git clone https://github.com/A1ice17/AgentDock.git
+cd AgentDock
+./scripts/build-app.sh          # builds build/AgentDock.app
+open build/AgentDock.app
+```
+
+On first launch a welcome guide walks you through choosing a language, picking the agents to connect and choosing how you want to be alerted. You can reopen it later from **Settings → About → Welcome Guide**.
+
+To keep using it, drag `build/AgentDock.app` into your Applications folder and turn on **Launch at login** in AgentDock's settings.
+
+> The app is ad-hoc signed locally. If you got a prebuilt copy from someone else, macOS may block it the first time; right-click it in Finder and choose **Open**.
+
+## User guide
+
+### 1. Connect agents
+
+Click the menu bar icon and choose **Connect Agents…** from the menu in the top-right corner of the panel (this opens the Connect page in the main window):
+
+1. The list shows which agents are installed on your Mac
+2. Click **Connect** to preview exactly which config file will change and what will be added
+3. After you confirm, AgentDock **backs up the original file** (`<file>.agentdock-backup-<time>`) and only adds entries marked `agentdock`. Your own settings are left alone
+4. **Progress Reporting (MCP)** further down is connected separately; once installed, the agent reports which step it's on
+
+Only sessions started **after** connecting show up (running sessions don't re-read their config). Quit the Codex desktop app with ⌘Q and reopen it.
+
+Click **Disconnect** at any time and AgentDock removes only the entries it added.
+
+### 2. Watch the status
+
+| Where | What |
+|---|---|
+| Menu bar icon | Logos of active agents stacked together; the one waiting for you bounces and shows a count |
+| Menu bar panel | All sessions, sorted by "needs you → working → done" |
+| Floating window | Draggable and always on top. One row per agent platform; hover to see its sessions. Can shrink to an edge strip |
+| Main window | Home (cards waiting for you, working, recent activity), All Sessions, Connect Agents, Settings |
+
+Progress: most agents don't report real progress, so AgentDock estimates it from the number of steps and shows it only as the card's background fill, never as a percentage. With progress reporting installed, it shows the agent's own "4 / 7".
+
+### 3. Approve / Deny
+
+When Claude Code, Codex or Qwen Code asks for permission, AgentDock pops up a card showing the command:
+
+- Click **Approve** or **Deny** and the answer goes straight back to the agent, no need to switch to the terminal
+- Click **Handle in Terminal**, or do nothing within the wait time (30 seconds by default, adjustable in Settings), and it's handed back to the terminal where the agent asks you as usual
+- If AgentDock isn't running, the agent works exactly as before
+
+Other agents also trigger a popup and a sound when they need you, but you answer them in the terminal.
+
+### 4. Connect your own agent
+
+If your agent supports Claude Code–style hooks (JSON) or MCP, add it under **Connect Agents → Custom Agents → Add**, or give your users a one-line command:
+
+```bash
+open "agentdock://connect?name=My%20Agent&hooks=~/.myagent/settings.json&mcp=~/.myagent/mcp.json&rules=~/.myagent/AGENTS.md&app=com.example.myagent"
+```
+
+| Parameter | Description |
+|---|---|
+| `name` | Required. Display name |
+| `id` | Optional. Derived from the name by default |
+| `hooks` | Hook config file in Claude Code format (JSON) |
+| `mcp` | MCP config file: `.json` gets `mcpServers.agentdock`, `.toml` gets `[mcp_servers.agentdock]` |
+| `rules` | Global rules file (Markdown); a short "please report progress" note is appended |
+| `app` | Which app's icon to use: a bundle id or a `.app` path |
+
+At least one of `hooks` and `mcp` is required. When the link is opened, AgentDock shows a dialog listing the files it will change and writes nothing until you confirm. Paths must be inside your home folder.
+
+Programs without a hook mechanism can post events directly:
+
+```bash
+curl -X POST http://127.0.0.1:47321/event \
+  -H 'X-AgentDock-Agent: myagent' -H 'Content-Type: application/json' \
+  -d '{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"/path/to/project","prompt":"Fix login"}'
+```
+
+The event format matches Claude Code hooks (`SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Notification`, `Stop`, `SessionEnd`).
+
+### 5. Settings
+
+| Section | Options |
+|---|---|
+| General | Language (System / 中文 / English / 日本語, applies immediately), launch at login, open main window at launch |
+| Floating window | Show / hide, show at launch, how an agent's sessions appear on hover (side panel / inline) |
+| Alerts & Sounds | Alert style (AgentDock popup / system notifications / don't pop up), alert when an agent finishes, approval wait time (10 / 20 / 30 s), alert sound (crisp / system / off, with preview) |
+| Privacy & Data | Clear finished sessions and recent activity, show `~/.agentdock` in Finder |
+| About | Version, GitHub, reopen the welcome guide |
+
+### 6. Command line
+
+```bash
+APP=build/AgentDock.app/Contents/MacOS/AgentDock
+$APP --status                          # install / connection status of each agent
+$APP --connect claude                  # connect session status (hooks)
+$APP --disconnect claude
+$APP --connect-mcp codex               # connect progress reporting (MCP)
+$APP --disconnect-mcp codex
+$APP --connect-custom "agentdock://connect?name=..."
+$APP --disconnect-custom <id>
+```
+
+Agent names: `claude` `codex` `gemini` `kimi` `deepseek` `antigravity` `cursor` `copilot` `qwen` `opencode`.
+
+## Uninstall
+
+1. Disconnect every agent on the Connect Agents page (or use `--disconnect` / `--disconnect-mcp`)
+2. Quit AgentDock and delete the app
+3. Delete `~/.agentdock/` (hook script, MCP launcher, custom agent list)
+4. To remove settings too: `defaults delete local.agentdock`
+
+The `.agentdock-backup-*` files created when connecting can be deleted whenever you like.
+
+## FAQ
+
+**I can't see the menu bar icon.** On notched Macs, when the menu bar is crowded, macOS hides some icons behind the notch. Use the floating window instead, or ⌘-drag menu bar icons to rearrange them.
+
+**I connected an agent but no sessions appear.** Only sessions started after connecting show up. Quit the Codex desktop app completely (⌘Q) and reopen it. Gemini CLI disables MCP tools in untrusted folders; that's Gemini's own behavior.
+
+**Does it slow agents down?** The hook script sends requests in the background and waits at most 1 second; if AgentDock isn't running it fails silently right away. Only permission requests wait for AgentDock's answer (at most 30 seconds, then handed back to the terminal).
+
+## How it works
+
+```
+agent hooks ─► ~/.agentdock/agentdock-hook.sh <agent> ─► POST 127.0.0.1:47321/event
+agent MCP   ─► AgentDock --mcp <agent> (report_progress) ─┘
+                                                          ▼
+                     AgentDock: session state → menu bar / floating window / popup / main window
+```
+
+Source layout, per-agent integration details and lessons learned are in [DEVNOTES.md](DEVNOTES.md) (Chinese).
+
+## Contributing
+
+Issues and PRs are welcome, especially:
+
+- Verifying Cursor, Copilot CLI, Qwen Code, OpenCode and Antigravity in real sessions
+- Supporting more agents
+- Improving the English and Japanese translations (`Sources/AgentDock/Translations.swift`; run `python3 scripts/check-translations.py` afterwards)
+
+Please read [DEVNOTES.md](DEVNOTES.md) before making changes. When adding an agent, follow the same rules: back up config files before changing them, and only add or remove entries marked `agentdock`.
+
+## License
+
+[MIT](LICENSE)
+
+Agent icons shown in the UI are read from apps installed on your Mac; the repository doesn't include them. They are trademarks of their respective owners.

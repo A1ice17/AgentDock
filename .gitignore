@@ -1,0 +1,16 @@
+# 编译产物
+.build/
+build/
+*.xcodeproj/
+.swiftpm/
+
+# 设计稿（含各家商标图片，只留在本地）
+design/
+
+# 系统 / 编辑器
+.DS_Store
+.vscode/
+.idea/
+
+# 接入时留下的配置备份
+*.agentdock-backup-*
