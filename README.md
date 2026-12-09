@@ -6,7 +6,7 @@
 
 <p align="center">中文 · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a></p>
 
-<p align="center"><a href="https://github.com/A1ice17/AgentDock/releases/download/v0.2.0/AgentDock-reel.mp4"><img src="docs/reel.webp" width="800" alt="AgentDock 宣传片预览"></a><br><sub><a href="https://github.com/A1ice17/AgentDock/releases/download/v0.2.0/AgentDock-reel.mp4">▶ 点击观看高清完整版（34 秒 MP4）</a></sub></p>
+<p align="center"><a href="https://github.com/A1ice17/AgentDock/releases/latest/download/AgentDock-reel.mp4"><img src="docs/reel.webp" width="800" alt="AgentDock 宣传片预览"></a><br><sub><a href="https://github.com/A1ice17/AgentDock/releases/latest/download/AgentDock-reel.mp4">▶ 点击观看高清完整版（34 秒 MP4）</a></sub></p>
 
 ---
 
