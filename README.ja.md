@@ -6,6 +6,8 @@
 
 <p align="center"><a href="README.md">中文</a> · <a href="README.en.md">English</a> · 日本語</p>
 
+<p align="center"><a href="https://github.com/A1ice17/AgentDock/releases/download/v0.2.0/AgentDock-reel.mp4"><img src="docs/reel.webp" width="800" alt="AgentDock プロモーション動画のプレビュー"></a><br><sub><a href="https://github.com/A1ice17/AgentDock/releases/download/v0.2.0/AgentDock-reel.mp4">▶ クリックで高画質の完全版を再生（34 秒 MP4）</a></sub></p>
+
 ---
 
 Claude Code、Codex、Gemini CLI……と複数のセッションを同時に開いていると、どれが確認を待っていて、どれが終わったのか分かりにくくなります。AgentDock はそれらをメニューバーと小さな常に最前面のウインドウにまとめます：

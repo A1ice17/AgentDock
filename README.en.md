@@ -6,6 +6,8 @@
 
 <p align="center"><a href="README.md">中文</a> · English · <a href="README.ja.md">日本語</a></p>
 
+<p align="center"><a href="https://github.com/A1ice17/AgentDock/releases/download/v0.2.0/AgentDock-reel.mp4"><img src="docs/reel.webp" width="800" alt="AgentDock promo preview"></a><br><sub><a href="https://github.com/A1ice17/AgentDock/releases/download/v0.2.0/AgentDock-reel.mp4">▶ Click to watch the full HD version (34 s MP4)</a></sub></p>
+
 ---
 
 With several Claude Code, Codex, Gemini CLI… sessions open at once, it's hard to tell which one is waiting for you and which one has finished. AgentDock gathers them in the menu bar and a small always-on-top window:

@@ -6,6 +6,8 @@
 
 <p align="center">中文 · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a></p>
 
+<p align="center"><a href="https://github.com/A1ice17/AgentDock/releases/download/v0.2.0/AgentDock-reel.mp4"><img src="docs/reel.webp" width="800" alt="AgentDock 宣传片预览"></a><br><sub><a href="https://github.com/A1ice17/AgentDock/releases/download/v0.2.0/AgentDock-reel.mp4">▶ 点击观看高清完整版（34 秒 MP4）</a></sub></p>
+
 ---
 
 同时开着好几个 Claude Code、Codex、Gemini CLI……的会话时，很难知道哪个在等你确认、哪个已经干完了。AgentDock 把它们汇总在菜单栏和一个置顶小浮窗里：
