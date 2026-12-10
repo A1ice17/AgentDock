@@ -4,10 +4,10 @@ import SwiftUI
 // 主窗口的「主页」与侧边栏，按设计稿 ⑥ 实现。
 
 enum HomePalette {
-    static let window = Color(red: 0.051, green: 0.051, blue: 0.059)       // #0d0d0f
-    static let sidebarTop = Color(red: 0.086, green: 0.086, blue: 0.102)   // #16161a
-    static let sidebarBottom = Color(red: 0.067, green: 0.067, blue: 0.075)
-    static let stage = Color(red: 0.067, green: 0.067, blue: 0.078)        // #111114
+    static let window = Color.clear
+    static let sidebarTop = Color.clear
+    static let sidebarBottom = Color.clear
+    static let stage = Color.white.opacity(0.04)
     static let row = Color.white.opacity(0.03)
     static let rowStroke = Color.white.opacity(0.06)
     static let dim = Color(red: 0.42, green: 0.42, blue: 0.45)             // #6b6b74
@@ -60,10 +60,46 @@ struct AppSidebar: View {
     /// 用户手动展开 / 收起过的平台；没碰过的按默认：有需要你或工作中的展开，只剩完成的收起
     @State private var expandOverride: [String: Bool] = [:]
 
+    /// 侧栏收起成左边一条胶囊；记住用户的选择
+    @AppStorage("sidebarCollapsed") private var storedCollapsed = false
+    /// 画面用这个 @State 驱动：@AppStorage 的更新是异步回来的，会丢掉 withAnimation，动画就直接跳过
+    @State private var collapsed = UserDefaults.standard.bool(forKey: "sidebarCollapsed")
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        content
-            .id(connectionsVersion)
-            .onReceive(NotificationCenter.default.publisher(for: .agentDockConnectionsChanged)) { _ in connectionsVersion += 1 }
+        ZStack(alignment: .topLeading) {
+            content
+                .frame(width: Self.width)
+                .opacity(collapsed ? 0 : 1)
+                .blur(radius: collapsed ? 8 : 0)
+                .scaleEffect(x: collapsed && !reduceMotion ? 0.55 : 1, y: 1, anchor: .leading)
+                .offset(x: collapsed && !reduceMotion ? -30 : 0)
+                .allowsHitTesting(!collapsed)
+            SidebarRail(store: store, page: $page) { toggle() }
+                .opacity(collapsed ? 1 : 0)
+                .blur(radius: collapsed ? 0 : 6)
+                .scaleEffect(x: collapsed || reduceMotion ? 1 : 2.4, y: collapsed || reduceMotion ? 1 : 1.03, anchor: .leading)
+                .allowsHitTesting(collapsed)
+        }
+        .frame(width: collapsed ? Self.railWidth : Self.width, alignment: .leading)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .clipped()
+        .overlay(alignment: .trailing) { Rectangle().fill(Color.white.opacity(collapsed ? 0 : 0.06)).frame(width: 1) }
+        .id(connectionsVersion)
+        .onReceive(NotificationCenter.default.publisher(for: .agentDockConnectionsChanged)) { _ in connectionsVersion += 1 }
+        .onChange(of: storedCollapsed) { _, v in
+            guard v != collapsed else { return }
+            withAnimation(railAnimation) { collapsed = v }
+        }
+    }
+
+    private var railAnimation: Animation {
+        reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.55, dampingFraction: 0.8)
+    }
+
+    private func toggle() {
+        withAnimation(railAnimation) { collapsed.toggle() }
+        storedCollapsed = collapsed
     }
 
     private var content: some View {
@@ -74,6 +110,8 @@ struct AppSidebar: View {
                     .font(.system(size: 17, weight: .bold))
                     .tracking(-0.4)
                     .foregroundStyle(Theme.text)
+                Spacer(minLength: 0)
+                RailToggle(pointsLeft: true) { toggle() }
             }
                 .padding(.horizontal, 10)
                 .padding(.top, 44)       // 给红绿灯留位置
@@ -135,16 +173,139 @@ struct AppSidebar: View {
         .frame(width: Self.width)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(LinearGradient(colors: [HomePalette.sidebarTop, HomePalette.sidebarBottom], startPoint: .top, endPoint: .center))
-        .overlay(alignment: .trailing) { Rectangle().fill(Color.white.opacity(0.06)).frame(width: 1) }
     }
 }
 
 extension AppSidebar {
     static let width: CGFloat = 236
+    static let railWidth: CGFloat = 88
     static let contentWidth: CGFloat = width - 24
 
     private func isOpen(_ g: AgentGroup) -> Bool {
         expandOverride[g.name] ?? (g.rank <= 1)
+    }
+}
+
+/// 侧栏收起 / 展开的圆形小按钮
+private struct RailToggle: View {
+    let pointsLeft: Bool
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: pointsLeft ? "chevron.left" : "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(hover ? Theme.text : Theme.secondary)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Color.white.opacity(hover ? 0.12 : 0.08)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hover = $0 }
+        .help(pointsLeft ? L("收起侧栏") : L("展开侧栏"))
+    }
+}
+
+/// 收起后的侧栏：一条竖胶囊，上面是导航图标，下面是各平台的状态环
+private struct SidebarRail: View {
+    @ObservedObject var store: SessionStore
+    @Binding var page: MainPage
+    let expand: () -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Button(action: expand) { DockMark(width: 28, base: 0.14).padding(.top, 2).padding(.bottom, 8) }
+                .buttonStyle(.plain).focusEffectDisabled().help(L("展开侧栏"))
+            RailIcon(icon: "house", title: L("主页"), selected: page == .home) { page = .home }
+            RailIcon(icon: "rectangle.stack", title: L("全部会话"), selected: page == .sessions) { page = .sessions }
+            RailIcon(icon: "link", title: L("接入 Agent"), selected: page == .connect) { page = .connect }
+            RailIcon(icon: "gearshape", title: L("设置"), selected: page == .settings) { page = .settings }
+            Capsule().fill(Color.white.opacity(0.12)).frame(width: 24, height: 1).padding(.vertical, 6)
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(AgentGroup.build(prioritized(store.all))) { g in
+                        RailAgent(group: g, selected: g.sessions.contains { page == .session($0.id) }) {
+                            if let first = g.sessions.first { page = .session(first.id) }
+                        }
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            Spacer(minLength: 6)
+            RailToggle(pointsLeft: false, action: expand)
+        }
+        .padding(.vertical, 12)
+        .frame(width: 60)
+        .frame(maxHeight: .infinity)
+        .background(Capsule().fill(Color.white.opacity(0.06)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
+        .overlay(alignment: .top) {
+            Capsule().fill(LinearGradient(colors: [Color.white.opacity(0.14), .clear], startPoint: .leading, endPoint: .trailing))
+                .frame(width: 30, height: 1).padding(.top, 1)
+        }
+        .padding(.leading, 14)
+        .padding(.top, 40)        // 给红绿灯留位置
+        .padding(.bottom, 14)
+    }
+}
+
+private struct RailIcon: View {
+    let icon: String
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+    @State private var hover = false
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 14, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.black : (hover ? Theme.text : Color(white: 0.7)))
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(selected ? Color.white : Color.white.opacity(hover ? 0.08 : 0)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hover = $0 }
+        .help(title)
+    }
+}
+
+/// 胶囊里的一个平台：需要你 = 香槟色细圈 + 角上圆点；工作中 = 白色进度环；完成 = 变淡
+private struct RailAgent: View {
+    let group: AgentGroup
+    let selected: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if group.waitingCount > 0 {
+                    Circle().strokeBorder(Theme.champagne.opacity(0.7), lineWidth: 1.5)
+                } else if !group.workingSessions.isEmpty {
+                    Circle().stroke(Color.white.opacity(0.1), lineWidth: 2).padding(2)
+                    Circle().trim(from: 0, to: group.progress)
+                        .stroke(Theme.mint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90)).padding(2)
+                        .animation(.easeOut(duration: 0.6), value: group.progress)
+                } else if selected {
+                    Circle().fill(Color.white.opacity(0.08))
+                }
+                AgentLogo(agentName: group.name, size: 26, dimmed: group.rank >= 2)
+            }
+            .frame(width: 40, height: 40)
+            .opacity(group.rank >= 2 ? 0.55 : 1)
+            .overlay(alignment: .topTrailing) {
+                if group.waitingCount > 0 {
+                    Circle().fill(Theme.champagne).frame(width: 8, height: 8)
+                        .overlay(Circle().stroke(Color.black.opacity(0.85), lineWidth: 2))
+                        .offset(x: -3, y: 3)
+                }
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .help(L("{0} · {1} 个会话", group.name, group.sessions.count))
     }
 }
 
@@ -212,11 +373,11 @@ private struct SidebarChildRow: View {
                 Spacer(minLength: 4)
                 trailing
             }
-            .padding(.horizontal, 9).padding(.vertical, 6)
+            .padding(.horizontal, 9).padding(.top, 6).padding(.bottom, 8)
             .frame(minHeight: 34)
             .background {
                 if session.status == .waiting {
-                    LinearGradient(colors: [Theme.champagne.opacity(0.14), Theme.champagne.opacity(0.03)], startPoint: .leading, endPoint: .trailing)
+                    LinearGradient(colors: [Color.white.opacity(0.08), Color.white.opacity(0.04)], startPoint: .leading, endPoint: .trailing)
                 } else if session.status == .working {
                     ZStack { Color.white.opacity(0.03); RowFill(fraction: stepProgress(session)) }
                 } else {
@@ -307,7 +468,7 @@ private struct SidebarSessionRow: View {
     @ViewBuilder private var background: some View {
         switch session.status {
         case .waiting:
-            LinearGradient(colors: [Theme.champagne.opacity(0.14), Theme.champagne.opacity(0.03)], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(colors: [Color.white.opacity(0.08), Color.white.opacity(0.04)], startPoint: .leading, endPoint: .trailing)
         case .working:
             ShimmerBackground()
         default:
@@ -496,8 +657,8 @@ struct HomePage: View {
                             .buttonStyle(PillButtonStyle(primary: true))
                     }
                     .padding(.horizontal, 16).padding(.vertical, 14)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Theme.champagne.opacity(0.05)))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.champagne.opacity(0.28)))
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.06)))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.12)))
                 }
             }
         }
@@ -740,6 +901,7 @@ private struct DeckCard: View {
     let session: AgentSession
     let position: Int
     @State private var hop = false
+    @State private var drift = false   // 整张卡上下轻轻漂浮
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var p: CGFloat { CGFloat(position) }
@@ -750,13 +912,13 @@ private struct DeckCard: View {
             background
             // logo 后面垫一层放大模糊的品牌色光
             if session.status != .done && session.status != .idle {
-                Circle().fill(HomePalette.tint(for: session.agentName)).frame(width: 110).blur(radius: 34).opacity(0.4)
+                Circle().fill(Color.white).frame(width: 110).blur(radius: 40).opacity(0.05)
             }
             if session.status == .working {
                 WorkingFill()
             }
             LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: .center)
-            AgentLogo(agentName: session.agentName, size: 58, dimmed: session.status == .done || session.status == .idle)
+            AgentLogo(agentName: session.agentName, size: 58, dimmed: session.status == .done || session.status == .idle, scale: 1)
                 .offset(y: isFront && session.status == .waiting && hop ? -3 : 0)
             if session.status == .waiting {
                 Circle().fill(Theme.champagne).frame(width: 8, height: 8)
@@ -807,6 +969,12 @@ private struct DeckCard: View {
             guard !reduceMotion, session.status == .waiting else { return }
             withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { hop = true }
         }
+        .offset(y: drift ? -4 : 0)
+        .onAppear {
+            guard !reduceMotion else { return }
+            // 每张卡节奏错开，像一叠悬着的卡片
+            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true).delay(Double(position) * 0.3)) { drift = true }
+        }
         .help("\(session.agentName) · \(session.project)")
     }
 
@@ -830,8 +998,8 @@ private struct WorkingFill: View {
         GeometryReader { geo in
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                Theme.mint.opacity(0.8).frame(height: 2)
-                Theme.mint.opacity(0.15).frame(height: geo.size.height * (up ? 0.62 : 0.48))
+                Theme.mint.opacity(0.45).frame(height: 1.5)
+                Theme.mint.opacity(0.07).frame(height: geo.size.height * (up ? 0.62 : 0.48))
             }
         }
         .onAppear {
@@ -848,7 +1016,7 @@ private struct Watermark: View {
     var body: some View {
         let (_, color) = DeckStage.tag(for: session.status)
         ZStack(alignment: .trailing) {
-            RadialGradient(colors: [color.opacity(session.status == .working ? 0.22 : 0.3), .clear],
+            RadialGradient(colors: [Color.white.opacity(0.035), .clear],
                            center: .center, startRadius: 0, endRadius: 240)
                 .frame(width: 520, height: 460)
                 .offset(x: 140, y: -60)
@@ -877,8 +1045,8 @@ private struct ActivityWave: View {
                         y: geo.size.height - 4 - (geo.size.height - 10) * CGFloat(v) / CGFloat(maxV))
             }
             ZStack(alignment: .bottomTrailing) {
-                Self.smooth(pts, closeTo: geo.size.height).fill(Theme.mint.opacity(0.07))
-                Self.smooth(pts, closeTo: nil).stroke(Theme.mint.opacity(0.35), lineWidth: 1.2)
+                Self.smooth(pts, closeTo: geo.size.height).fill(Theme.mint.opacity(0.035))
+                Self.smooth(pts, closeTo: nil).stroke(Theme.mint.opacity(0.3), lineWidth: 1.2)
                 Text(L("最近 12 小时的活跃度")).font(.system(size: 10)).foregroundStyle(HomePalette.dim)
                     .padding(.trailing, 14).padding(.bottom, 8)
             }

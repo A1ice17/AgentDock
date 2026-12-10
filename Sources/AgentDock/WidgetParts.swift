@@ -40,33 +40,79 @@ func shortAgo(_ date: Date, now: Date = Date()) -> String {
     return L("{0} 小时", sec / 3600)
 }
 
-/// 行背景里的进度：薄荷色铺到 fraction，右边一道亮边，上面有一束光缓慢扫过。
+/// 行底部的进度：一条细轨道，白色从淡到亮铺到 fraction，前端一个亮点加一小团点阵光晕；
+/// 一道高光沿着进度反复扫过，表示「还在跑」。
 struct RowFill: View {
     let fraction: Double
-    var tint: Color = Theme.mint
-    @State private var phase: CGFloat = -0.5
+    var tint: Color = .white
+    var inset: CGFloat = 10
+    @State private var sweep: CGFloat = -0.3
+    @State private var breathe = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
-            let w = geo.size.width * fraction
+            let track = max(0, geo.size.width - inset * 2)
+            let w = track * fraction
             ZStack(alignment: .leading) {
-                LinearGradient(colors: [tint.opacity(0.04), tint.opacity(0.17)], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: w)
-                    .overlay(alignment: .trailing) {
-                        LinearGradient(colors: [tint.opacity(0), tint.opacity(0.55), tint.opacity(0)], startPoint: .top, endPoint: .bottom)
-                            .frame(width: 1.5)
+                Capsule().fill(Color.white.opacity(0.07)).frame(width: track, height: 2)
+                Capsule()
+                    .fill(LinearGradient(colors: [tint.opacity(0.12), tint.opacity(0.55), tint], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: w, height: 2)
+                    .overlay(alignment: .leading) {
+                        // 扫过的高光，只在已走过的部分里
+                        LinearGradient(colors: [.clear, Color.white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: max(w * 0.35, 12), height: 2)
+                            .offset(x: w * sweep)
                     }
-                LinearGradient(colors: [.clear, tint.opacity(0.14), .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: geo.size.width * 0.4)
-                    .offset(x: geo.size.width * phase)
+                    .clipShape(Capsule())
+                    .shadow(color: tint.opacity(0.35), radius: 3)
+                // 点阵光晕
+                DotHalo().frame(width: 34, height: 14)
+                    .opacity(breathe ? 0.85 : 0.45)
+                    .offset(x: w - 17)
+                // 前端亮点
+                Circle().fill(Color.white).frame(width: 4, height: 4)
+                    .shadow(color: .white.opacity(0.9), radius: 3)
+                    .shadow(color: tint.opacity(0.4), radius: 7)
+                    .scaleEffect(breathe ? 1.35 : 1)
+                    .offset(x: w - 2)
             }
+            .frame(height: 14)
+            .offset(x: inset)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, -3)   // 线贴着行底（离底 4pt），不压到第二行小字；光晕多出去的部分被行的圆角裁掉
             .animation(.easeOut(duration: 0.6), value: fraction)
         }
         .allowsHitTesting(false)
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: false)) { phase = 1.1 }
+            withAnimation(.timingCurve(0.45, 0, 0.25, 1, duration: 2.2).repeatForever(autoreverses: false)) { sweep = 1.1 }
+            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { breathe = true }
+        }
+    }
+}
+
+/// 一小团点阵：中间亮、往外淡
+private struct DotHalo: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let step: CGFloat = 3
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            var y: CGFloat = 1
+            while y < size.height {
+                var x: CGFloat = 1
+                while x < size.width {
+                    let dx = (x - c.x) / (size.width / 2), dy = (y - c.y) / (size.height / 2)
+                    let d = (dx * dx + dy * dy).squareRoot()
+                    if d < 1 {
+                        ctx.fill(Path(ellipseIn: CGRect(x: x - 0.6, y: y - 0.6, width: 1.2, height: 1.2)),
+                                 with: .color(.white.opacity(Double(1 - d) * 0.9)))
+                    }
+                    x += step
+                }
+                y += step
+            }
         }
     }
 }
@@ -138,9 +184,9 @@ struct SolidButton: ButtonStyle {
         configuration.label
             .font(.system(size: height < 28 ? 11 : 12, weight: primary ? .semibold : .regular))
             .foregroundStyle(primary ? Color(white: 0.07) : Theme.text)
-            .padding(.horizontal, height < 28 ? 10 : 14)
+            .padding(.horizontal, height < 28 ? 12 : 16)
             .frame(height: height)
-            .background(RoundedRectangle(cornerRadius: height < 28 ? 6 : 8).fill(primary ? Theme.primaryButton : Color.white.opacity(0.1)))
+            .background(Capsule().fill(primary ? Theme.primaryButton : Color.white.opacity(0.1)))
             .opacity(configuration.isPressed ? 0.75 : 1)
             .contentShape(Rectangle())
     }
@@ -175,5 +221,38 @@ struct CommandBlock: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10).padding(.vertical, 8)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.05)))
+    }
+}
+
+/// 窗口后面的模糊：透过窗口看到的桌面
+struct BehindWindowBlur: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .hudWindow
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = material
+        v.blendingMode = .behindWindow
+        v.state = .active
+        return v
+    }
+    func updateNSView(_ v: NSVisualEffectView, context: Context) {}
+}
+
+/// 黑曜液态玻璃：上面纯黑，往下逐渐透出模糊的桌面；顶边一道细高光，四周一圈很淡的亮边。
+struct LiquidGlass: View {
+    var radius: CGFloat = 0
+    var body: some View {
+        ZStack {
+            BehindWindowBlur(material: .fullScreenUI)
+            LinearGradient(stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black.opacity(0.93), location: 0.4),
+                .init(color: Color(white: 0.05).opacity(0.38), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        }
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                .frame(height: 1)
+                .mask(LinearGradient(colors: [.clear, .white, .white, .clear], startPoint: .leading, endPoint: .trailing))
+        }
     }
 }

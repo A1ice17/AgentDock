@@ -181,7 +181,7 @@ private struct PopupCard: ViewModifier {
             .background(RoundedRectangle(cornerRadius: 16).fill(Color(red: 0.063, green: 0.063, blue: 0.07).opacity(0.9)))
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
-            .shadow(color: .black.opacity(0.5), radius: 26, y: 14)
+            .shadow(color: .black.opacity(0.35), radius: 8, y: 6)   // 要小于窗口四周的空白（左右 14、上 8、下 30），超出会被切成灰色硬边
     }
 }
 
@@ -259,7 +259,7 @@ private struct DoneBanner: View {
         .background(Capsule().fill(Color(red: 0.063, green: 0.063, blue: 0.07).opacity(0.9)))
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
-        .shadow(color: .black.opacity(0.4), radius: 18, y: 10)
+        .shadow(color: .black.opacity(0.3), radius: 8, y: 5)
         .contentShape(Capsule())
         .onTapGesture { TerminalLauncher.activate(session.terminal) }
     }

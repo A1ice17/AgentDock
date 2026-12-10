@@ -16,6 +16,14 @@ final class FloatingPanelController {
     private var size = CGSize(width: 268, height: 120)
     private let store: SessionStore
     var onOpenMain: (() -> Void)?
+    /// 贴边（灵动岛）状态，和视图共享
+    let dock = DockModel()
+    private var dragging = false
+    /// 贴边时岛的位置：左右边记岛身顶部，顶部记岛的中心
+    private var dockTop: CGFloat?
+    private var dockCenterX: CGFloat?
+    private var clickMonitor: Any?
+    private static let snapDistance: CGFloat = 24
 
 
     init(store: SessionStore) { self.store = store }
@@ -48,6 +56,7 @@ final class FloatingPanelController {
 
         let host = NSHostingController(rootView: LanguageRoot(MiniPanelView(
             store: store,
+            dock: dock,
             onClose: { [weak self] in self?.hide() },
             onSize: { [weak self] size in self?.setSize(size) })))
         host.sizingOptions = []   // 窗口尺寸由下面自己控制
@@ -62,10 +71,124 @@ final class FloatingPanelController {
         NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self, weak panel] _ in
             MainActor.assumeIsolated {
                 guard let self, let panel, NSEvent.pressedMouseButtons != 0 else { return }
-                self.anchor = NSPoint(x: panel.frame.maxX, y: panel.frame.maxY)
+                if self.dock.edge == nil { self.anchor = NSPoint(x: panel.frame.maxX, y: panel.frame.maxY) }
+                if !self.dragging {
+                    self.dragging = true
+                    self.dock.open = false
+                    self.waitForDragEnd()
+                }
             }
         }
+        dock.undock = { [weak self] in self?.undock() }
+        // 贴边展开时，点别的地方就收回
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.dock.open else { return }
+                withAnimation(MiniPanelView.morph) { self.dock.open = false }
+            }
+        }
+        if dock.edge == .top, let screen = panel.screen ?? NSScreen.main, Self.notchSize(of: screen) != nil {
+            dock.edge = .right   // 以前贴在刘海屏顶部的，改到右边
+            apply(size, to: panel)
+        }
+        if dock.edge == .top { panel.level = .statusBar }
         return panel
+    }
+
+    // MARK: 贴边吸附
+
+    /// 窗口拖动由系统接管，收不到 mouseUp，这里轮询鼠标松开
+    private func waitForDragEnd() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self else { return }
+            if NSEvent.pressedMouseButtons != 0 { self.waitForDragEnd(); return }
+            self.dragging = false
+            self.finishDrag()
+        }
+    }
+
+    /// 松手时：离屏幕右 / 左 / 上边 24pt 内就吸进去；贴着边被拖远了就恢复普通浮窗
+    private func finishDrag() {
+        guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
+        let rect = visibleIslandRect(in: panel)
+        let sf = screen.frame, vf = screen.visibleFrame
+        var target: DockEdge?
+        if sf.maxX - rect.maxX < Self.snapDistance { target = .right }
+        else if rect.minX - sf.minX < Self.snapDistance { target = .left }
+        // 刘海屏顶部中间是刘海，岛和它放一起不好看，所以有刘海的屏幕只能贴左右
+        else if vf.maxY - rect.maxY < Self.snapDistance && Self.notchSize(of: screen) == nil { target = .top }
+
+        guard let target else {
+            if dock.edge != nil {
+                // 拖离边缘：变回普通胶囊，留在松手的位置
+                anchor = NSPoint(x: rect.minX + DockModel.stripWidth, y: rect.maxY)
+                withAnimation(MiniPanelView.morph) { dock.edge = nil }
+                panel.level = .floating
+                apply(size, to: panel)
+            }
+            return
+        }
+        // 吸进去：窗口先瞬间贴到边上，内容从原来的位置弹簧回弹到边缘
+        var offset = CGSize.zero
+        switch target {
+        case .right: offset.width = -(sf.maxX - rect.maxX)
+        case .left: offset.width = rect.minX - sf.minX
+        case .top: offset.height = sf.maxY - rect.maxY
+        }
+        dockTop = min(rect.maxY, vf.maxY - DockModel.fillet)
+        dockCenterX = rect.midX
+        UserDefaults.standard.set(true, forKey: "floatingStrip")
+        dock.settled = false
+        dock.snap = offset
+        dock.edge = target
+        panel.level = target == .top ? .statusBar : .floating
+        apply(size, to: panel)
+        DispatchQueue.main.async { [weak self] in
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.62)) {
+                self?.dock.snap = .zero
+                self?.dock.settled = true
+            }
+        }
+    }
+
+    /// 刘海屏顶部中间被挡住的那块：宽 = 屏幕宽 - 左右两侧可用区域，高 = 顶部安全区。只用来判断有没有刘海
+    static func notchSize(of screen: NSScreen) -> CGSize? {
+        guard screen.safeAreaInsets.top > 0,
+              let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea else { return nil }
+        let width = screen.frame.width - left.width - right.width
+        guard width > 20 else { return nil }
+        return CGSize(width: width, height: screen.safeAreaInsets.top)
+    }
+
+    /// 岛（或胶囊 / 列表）现在在屏幕上的位置
+    private func visibleIslandRect(in panel: NSPanel) -> NSRect {
+        let f = panel.frame
+        let strip = UserDefaults.standard.bool(forKey: "floatingStrip")
+        let w = strip ? DockModel.stripWidth : 268
+        let h = max(dock.stripLength, 52)
+        switch dock.edge {
+        case .right: return NSRect(x: f.maxX - w, y: f.maxY - DockModel.fillet - h, width: w, height: h)
+        case .left: return NSRect(x: f.minX, y: f.maxY - DockModel.fillet - h, width: w, height: h)
+        case .top: return NSRect(x: f.midX - h / 2, y: f.maxY - DockModel.stripWidth, width: h, height: DockModel.stripWidth)
+        case nil: return NSRect(x: f.maxX - w, y: f.maxY - h, width: w, height: h)
+        }
+    }
+
+    /// 列表里点「固定成列表」：离开边缘，在旁边展开成普通列表
+    private func undock() {
+        guard let panel, let screen = panel.screen ?? NSScreen.main, let edge = dock.edge else { return }
+        let sf = screen.frame, vf = screen.visibleFrame
+        let top = dockTop ?? panel.frame.maxY
+        switch edge {
+        case .right: anchor = NSPoint(x: sf.maxX - Self.snapDistance - 8, y: top)
+        case .left: anchor = NSPoint(x: sf.minX + Self.snapDistance + 8 + 268, y: top)
+        case .top: anchor = NSPoint(x: (dockCenterX ?? sf.midX) + 134, y: vf.maxY - Self.snapDistance - 8)
+        }
+        dock.open = false
+        dock.edge = nil
+        panel.level = .floating
+        UserDefaults.standard.set(false, forKey: "floatingStrip")
+        apply(size, to: panel)
     }
 
     /// 窗口尺寸只跟着「会话多少」变，不跟着展开 / 收起变（见 MiniPanelView.windowSize）
@@ -77,7 +200,19 @@ final class FloatingPanelController {
 
     private func apply(_ size: CGSize, to panel: NSPanel) {
         guard let anchor else { return }
-        let frame = NSRect(x: anchor.x - size.width, y: anchor.y - size.height, width: size.width, height: size.height)
+        var frame = NSRect(x: anchor.x - size.width, y: anchor.y - size.height, width: size.width, height: size.height)
+        if let edge = dock.edge, let screen = panel.screen ?? NSScreen.main {
+            let sf = screen.frame, vf = screen.visibleFrame
+            // 左右贴边：窗口顶 = 岛身顶 + 上面的内凹圆角；不超出菜单栏，也不掉出屏幕底
+            let top = min(max((dockTop ?? anchor.y) + DockModel.fillet, vf.minY + size.height), vf.maxY)
+            switch edge {
+            case .right: frame.origin = NSPoint(x: sf.maxX - size.width, y: top - size.height)
+            case .left: frame.origin = NSPoint(x: sf.minX, y: top - size.height)
+            case .top:
+                let cx = min(max(dockCenterX ?? sf.midX, sf.minX + size.width / 2), sf.maxX - size.width / 2)
+                frame.origin = NSPoint(x: cx - size.width / 2, y: sf.maxY - size.height)
+            }
+        }
         if frame != panel.frame { panel.setFrame(frame, display: true) }
     }
 }
@@ -86,12 +221,14 @@ final class FloatingPanelController {
 
 struct MiniPanelView: View {
     @ObservedObject var store: SessionStore
+    @ObservedObject var dock: DockModel
     let onClose: () -> Void
     let onSize: (CGSize) -> Void
     @AppStorage("floatingStrip") private var strip = false
     /// 悬停平台时怎么看会话：side = 左侧弹出子栏（方案 B），inline = 原地展开（方案 A）
     @AppStorage("floatingExpandStyle") private var expandStyle = "side"
-    private var inline: Bool { expandStyle == "inline" }
+    /// 贴边时只用原地展开：子栏会朝屏幕外弹
+    private var inline: Bool { expandStyle == "inline" || dock.edge != nil }
     @State private var hovering = false
     @State private var collapseWork: DispatchWorkItem?
     @Namespace private var ns
@@ -129,10 +266,22 @@ struct MiniPanelView: View {
         guard let g = flyoutGroup, let f = rowFrames[g.name] else { return 0 }
         return max(0, f.minY - 6)
     }
-    private var expanded: Bool { !strip || hovering }
-    private static let morph = Animation.spring(response: 0.38, dampingFraction: 0.86)
+    /// 贴边时点开的列表也算展开：鼠标放在平台上能看到它下面的会话
+    private var expanded: Bool { !strip || hovering || dock.open }
+    static let morph = Animation.spring(response: 0.38, dampingFraction: 0.86)
 
     var body: some View {
+        Group {
+            if let edge = dock.edge { dockedBody(edge) } else { freeBody }
+        }
+        // 上面量的是当前显示的形态；列表收起后仍记得它上次多大
+        .onChange(of: windowSize, initial: true) { _, size in onSize(size) }
+        .onChange(of: stripSize) { _, s in dock.stripLength = s.height }
+        .focusEffectDisabled()
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var freeBody: some View {
         ZStack(alignment: .topTrailing) {
             if let g = flyoutGroup {
                 AgentFlyout(store: store, group: g)
@@ -176,10 +325,66 @@ struct MiniPanelView: View {
             // 调试用：截图时让子栏停在某个平台上
             if let name = ProcessInfo.processInfo.environment["AGENTDOCK_DEBUG_FLYOUT"] { hoveredGroup = name }
         }
-        // 上面量的是当前显示的形态；列表收起后仍记得它上次多大
-        .onChange(of: windowSize, initial: true) { _, size in onSize(size) }
-        .focusEffectDisabled()
-        .environment(\.colorScheme, .dark)
+    }
+
+    // MARK: 贴边（灵动岛）
+
+    @State private var closeWork: DispatchWorkItem?
+
+    /// 贴在屏幕边上的岛：收起时是一列状态环，点一下变形成列表；贴边那侧是平的，两端和屏幕边融出内凹圆角
+    @ViewBuilder private func dockedBody(_ edge: DockEdge) -> some View {
+        let f = dock.settled ? DockModel.fillet : 0
+        let alignment: Alignment = edge == .right ? .topTrailing : edge == .left ? .topLeading : .top
+        ZStack(alignment: alignment) {
+            if dock.open {
+                listView
+                    .transaction { $0.animation = nil }
+                    .background(island(edge, radius: 18, fillet: f).matchedGeometryEffect(id: "island", in: ns))
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { if $0.height > 1 { listSize = $0 } }
+                    .transition(.opacity)
+            } else {
+                Group {
+                    if edge == .top { topStripView } else { stripView }
+                }
+                .transaction { $0.animation = nil }
+                .background(island(edge, radius: 26, fillet: f).matchedGeometryEffect(id: "island", in: ns))
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { if $0.height > 1 { stripSize = edge == .top ? CGSize(width: $0.height, height: $0.width) : $0 } }
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(Self.morph) { dock.open = true } }
+                .transition(.opacity)
+            }
+        }
+        .padding(edge == .top ? .horizontal : .vertical, DockModel.fillet)
+        .offset(dock.snap)
+        .onHover { inside in
+            closeWork?.cancel()
+            guard !inside, dock.open else { return }
+            let work = DispatchWorkItem { withAnimation(Self.morph) { dock.open = false } }
+            closeWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+        .coordinateSpace(name: "mini")
+    }
+
+    private func island(_ edge: DockEdge, radius: CGFloat, fillet: CGFloat) -> some View {
+        let shape = IslandShape(edge: edge, fillet: fillet, edgeRadius: dock.settled ? 0 : 26, radius: radius)
+        return ZStack {
+            Rectangle().fill(.ultraThinMaterial)
+            LinearGradient(colors: [.black.opacity(0.92), Color(white: 0.06).opacity(0.72)], startPoint: .top, endPoint: .bottom)
+        }
+        .clipShape(shape)
+        .padding(edge == .top ? .horizontal : .vertical, -fillet)
+    }
+
+    // MARK: 刘海
+
+    private var topStripView: some View {
+        HStack(spacing: 8) {
+            ForEach(groups.prefix(6)) { GroupRing(group: $0) }
+        }
+        .padding(.horizontal, 8)
+        .frame(height: DockModel.stripWidth)
     }
 
     @State private var listSize: CGSize = .zero
@@ -188,6 +393,13 @@ struct MiniPanelView: View {
     /// 窗口宽度固定 = 列表 + 子栏（子栏不显示时那块是透明的），弹出子栏不用改宽度，内容不会跳；
     /// 竖条模式下要放得下展开后的列表；高度再放得下子栏（只往下长，右上角不动）
     private var windowSize: CGSize {
+        if let edge = dock.edge {
+            let list = CGSize(width: max(listSize.width, 268), height: max(listSize.height, 120))
+            if edge == .top {
+                return CGSize(width: max(list.width, stripSize.height) + 2 * DockModel.fillet, height: max(list.height, stripSize.width))
+            }
+            return CGSize(width: list.width, height: max(list.height, stripSize.height) + 2 * DockModel.fillet)
+        }
         let base = strip ? CGSize(width: max(listSize.width, 268), height: max(listSize.height, stripSize.height)) : listSize
         let flyoutBottom = flyoutGroup == nil ? 0 : flyoutTop + flyoutHeight
         if inline { return base }   // 原地展开：列表自己变高，窗口跟着往下长
@@ -204,6 +416,7 @@ struct MiniPanelView: View {
                     .padding(.leading, 52)
                 SmallIcon(symbol: strip ? "sidebar.right" : "rectangle.portrait.righthalf.inset.filled",
                           help: strip ? L("固定成列表") : L("缩成贴边竖条")) {
+                    if dock.edge != nil { dock.undock?(); return }
                     withAnimation(Self.morph) { strip.toggle(); hovering = false }
                 }
                 SmallIcon(symbol: "pin.fill", help: L("取消置顶（在菜单栏面板里点图钉可再打开）"), action: onClose)
@@ -251,13 +464,85 @@ struct MiniPanelView: View {
     }
 }
 
+// MARK: - 贴边（灵动岛）
+
+enum DockEdge: String { case left, right, top }
+
+@MainActor
+final class DockModel: ObservableObject {
+    static let fillet: CGFloat = 20
+    static let stripWidth: CGFloat = 52
+    /// 贴在哪条边；nil = 普通浮窗
+    @Published var edge: DockEdge? {
+        didSet { UserDefaults.standard.set(edge?.rawValue ?? "", forKey: "floatingDock") }
+    }
+    /// 贴边时是否点开成了列表
+    @Published var open = false
+    /// 吸附动画：内容先停在松手的位置，再弹到边上
+    @Published var snap: CGSize = .zero
+    /// false = 还没贴稳：贴边那侧还是圆角、没有内凹圆角
+    @Published var settled = true
+    /// 竖条的长度，用来判断拖到了哪里
+    var stripLength: CGFloat = 0
+    var undock: (() -> Void)?
+
+    init() { edge = DockEdge(rawValue: UserDefaults.standard.string(forKey: "floatingDock") ?? "") }
+}
+
+/// 岛的形状：先按「贴右边」画，再翻转 / 旋转到实际的边。
+/// rect 在贴边方向的两端各多出 fillet，用来画和屏幕边相接的内凹圆角；岛身和圆角是同一个路径，不会有接缝。
+struct IslandShape: Shape {
+    var edge: DockEdge
+    var fillet: CGFloat
+    var edgeRadius: CGFloat
+    var radius: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(fillet, AnimatablePair(edgeRadius, radius)) }
+        set { fillet = newValue.first; edgeRadius = newValue.second.first; radius = newValue.second.second }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let vertical = edge != .top
+        let w = vertical ? rect.width : rect.height
+        let h = vertical ? rect.height : rect.width
+        let f = max(0, min(fillet, h / 4))
+        let body = CGRect(x: 0, y: f, width: w, height: max(0, h - 2 * f))
+        let r = min(radius, body.width / 2, body.height / 2)
+        let er = min(edgeRadius, body.width / 2, body.height / 2)
+        var p = UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: r,
+                                       bottomTrailingRadius: er, topTrailingRadius: er).path(in: body)
+        if f > 0.5 {
+            var t = Path()
+            t.move(to: CGPoint(x: w, y: 0))
+            t.addArc(tangent1End: CGPoint(x: w, y: f), tangent2End: CGPoint(x: 0, y: f), radius: f)
+            t.addLine(to: CGPoint(x: w, y: f))
+            t.closeSubpath()
+            var b = Path()
+            b.move(to: CGPoint(x: w, y: h))
+            b.addArc(tangent1End: CGPoint(x: w, y: h - f), tangent2End: CGPoint(x: 0, y: h - f), radius: f)
+            b.addLine(to: CGPoint(x: w, y: h - f))
+            b.closeSubpath()
+            p.addPath(t)
+            p.addPath(b)
+        }
+        let transform: CGAffineTransform
+        switch edge {
+        case .right: transform = .identity
+        case .left: transform = CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: w, ty: 0)
+        case .top: transform = CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: w)   // 右边 → 上边
+        }
+        return p.applying(transform).offsetBy(dx: rect.minX, dy: rect.minY)
+    }
+}
+
 private struct Glass: View {
     let radius: CGFloat
     var body: some View {
         RoundedRectangle(cornerRadius: radius)
             .fill(.ultraThinMaterial)
-            .overlay(RoundedRectangle(cornerRadius: radius).fill(Color(red: 0.063, green: 0.063, blue: 0.07).opacity(0.78)))
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: radius).fill(LinearGradient(colors: [.black.opacity(0.92), Color(white: 0.06).opacity(0.6)], startPoint: .top, endPoint: .bottom)))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
     }
 }
 
@@ -300,7 +585,7 @@ private struct MiniRow: View {
             Spacer(minLength: 4)
             trailing
         }
-        .padding(.horizontal, 8).padding(.vertical, 7)
+        .padding(.horizontal, 8).padding(.top, 7).padding(.bottom, 9)
         .background { background }
         .clipShape(RoundedRectangle(cornerRadius: 9))
         .contentShape(Rectangle())
@@ -310,7 +595,7 @@ private struct MiniRow: View {
 
     @ViewBuilder private var background: some View {
         switch session.status {
-        case .waiting: Theme.champagne.opacity(0.08)
+        case .waiting: Color.white.opacity(0.07)
         case .working: ZStack { Color.white.opacity(0.03); RowFill(fraction: stepProgress(session)) }
         default: Color.white.opacity(0.03)
         }
@@ -408,12 +693,12 @@ struct PlatformRow: View {
                     .foregroundStyle(Color(white: highlighted ? 0.85 : 0.5))
             }
         }
-        .padding(.horizontal, 8).padding(.vertical, 7)
+        .padding(.horizontal, 8).padding(.top, 7).padding(.bottom, 9)
         .background { background }
         .clipShape(RoundedRectangle(cornerRadius: 9))
         .overlay {
             if group.waitingCount > 0 {
-                RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.champagne.opacity(0.35), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
             } else if highlighted {
                 RoundedRectangle(cornerRadius: 9).strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
             }
@@ -428,7 +713,7 @@ struct PlatformRow: View {
 
     @ViewBuilder private var background: some View {
         if group.waitingCount > 0 {
-            Theme.champagne.opacity(0.08)
+            Color.white.opacity(0.07)
         } else if !group.workingSessions.isEmpty {
             ZStack { Color.white.opacity(highlighted ? 0.06 : 0.03); RowFill(fraction: group.progress) }
         } else {

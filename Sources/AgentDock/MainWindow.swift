@@ -31,7 +31,9 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             window.minSize = NSSize(width: 980, height: 640)
             window.titleVisibility = .hidden
             window.isMovableByWindowBackground = true
-            window.backgroundColor = NSColor(red: 0.051, green: 0.051, blue: 0.059, alpha: 1)
+            // 液态玻璃：窗口本身透明，背景由 SwiftUI 画（模糊桌面 + 黑色往下渐透明）
+            window.isOpaque = false
+            window.backgroundColor = .clear
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: .darkAqua)
             window.contentViewController = NSHostingController(rootView: MainWindowView(store: store, floating: floating))
@@ -84,6 +86,7 @@ struct MainWindowView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(HomePalette.window)
         }
+        .background(LiquidGlass())
         .id(language)   // 换语言：整个界面按新语言重建，当前页面不变
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
@@ -167,7 +170,7 @@ private struct OverviewCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(session.status == .waiting ? Theme.champagne.opacity(0.06) : Theme.card))
+        .background(RoundedRectangle(cornerRadius: 12).fill(session.status == .waiting ? Color.white.opacity(0.06) : Theme.card))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(
             session.status == .waiting ? Theme.champagne.opacity(0.3) : Color.white.opacity(0.06), lineWidth: 1))
     }
@@ -242,8 +245,8 @@ private struct SessionDetailView: View {
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Theme.champagne.opacity(0.06)))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.champagne.opacity(0.3), lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
                 }
 
                 HStack(spacing: 12) {

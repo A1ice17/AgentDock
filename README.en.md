@@ -13,7 +13,7 @@
 With several Claude Code, Codex, Gemini CLI… sessions open at once, it's hard to tell which one is waiting for you and which one has finished. AgentDock gathers them in the menu bar and a small always-on-top window:
 
 - **Needs you**: champagne highlight, a bouncing menu bar icon, a popup and a sound. For some agents you can click **Approve / Deny** right in the popup
-- **Working**: mint green; the card background fills up as progress is made and shows the current step
+- **Working**: white; a thin progress line along the bottom of the card moves forward with each step, and the card shows the current step
 - **Done**: a small banner that disappears after 4 seconds
 - Click any card to jump back to the terminal that session is running in
 
@@ -141,9 +141,25 @@ Click **Disconnect** at any time and AgentDock removes only the entries it added
 | Menu bar icon | Logos of active agents stacked together; the one waiting for you bounces and shows a count |
 | Menu bar panel | All sessions, sorted by "needs you → working → done" |
 | Floating window | Draggable and always on top. One row per agent platform; hover to see its sessions. Can shrink to an edge strip |
-| Main window | Home (cards waiting for you, working, recent activity), All Sessions, Connect Agents, Settings |
+| Main window | Home (cards waiting for you, working, recent activity), All Sessions, Connect Agents, Settings. The sidebar can collapse into a slim capsule |
 
-Progress: most agents don't report real progress, so AgentDock estimates it from the number of steps and shows it only as the card's background fill, never as a percentage. With progress reporting installed, it shows the agent's own "4 / 7".
+<p align="center"><img src="docs/manual-main.png" width="800" alt="AgentDock main window: Home"></p>
+
+**Collapse the sidebar into a capsule**: click ‹ next to "AgentDock" in the top-left of the main window and the sidebar shrinks into a slim capsule on the left, leaving more room for Home and your sessions. The capsule keeps the Home, All Sessions, Connect Agents and Settings buttons, and below them a status ring for each agent:
+
+- White ring: working; the ring fills as the work progresses
+- Thin champagne ring with a dot in the corner: waiting for you
+- Faded: done
+
+Click an agent to open its most urgent session. Click › at the bottom of the capsule (or the icon at the top) to expand it again. AgentDock remembers whether you left it collapsed or expanded.
+
+<p align="center"><img src="docs/manual-sidebar-collapsed.png" width="800" alt="Sidebar collapsed into a capsule"></p>
+
+**Floating window**: one row per agent. Click the strip button in the top-right to shrink it into a column of status rings along the edge; hover to expand it again.
+
+<p align="center"><img src="docs/manual-floating.png" width="370" alt="Floating window and edge strip"></p>
+
+Progress: most agents don't report real progress, so AgentDock estimates it from the number of steps and shows it as a thin white line along the bottom of the card (with a glowing dot at its tip), never as a percentage. With progress reporting installed, it shows the agent's own "4 / 7".
 
 ### 3. Approve / Deny
 

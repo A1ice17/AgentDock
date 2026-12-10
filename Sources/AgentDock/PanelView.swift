@@ -34,6 +34,7 @@ struct PanelView: View {
             .padding(14)
             .frame(width: 400)
         }
+        .background(LiquidGlass().padding(-40))
         .focusEffectDisabled()
         .environment(\.colorScheme, .dark)
     }
@@ -171,8 +172,8 @@ private struct WaitingCard: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.champagne.opacity(0.06)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.champagne.opacity(0.3), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
     }
 }
 

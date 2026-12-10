@@ -3,7 +3,7 @@ import SwiftUI
 
 enum Theme {
     static let champagne = Color(red: 0.89, green: 0.75, blue: 0.49)   // #e3bf7e 等你
-    static let mint = Color(red: 0.455, green: 0.827, blue: 0.678)     // #74d3ad 工作中
+    static let mint = Color(white: 0.9)                                 // 工作中：白（黑曜玻璃版不再用薄荷绿）
     static let text = Color(white: 0.95)
     static let secondary = Color(red: 0.63, green: 0.63, blue: 0.67)   // #a1a1aa
     static let tertiary = Color(red: 0.55, green: 0.55, blue: 0.58)    // #8b8b94
@@ -49,6 +49,8 @@ struct AgentLogo: View {
     let agentName: String
     var size: CGFloat = 36
     var dimmed = false
+    /// 图形在框里占多大：黑曜玻璃版缩到 78%，彩色 logo 不那么抢眼；菜单栏那种小图标传 1
+    var scale: CGFloat = 0.78
 
     var body: some View {
         Group {
@@ -63,6 +65,7 @@ struct AgentLogo: View {
                     .padding(size * 0.06)
             }
         }
+        .frame(width: size * scale, height: size * scale)
         .frame(width: size, height: size)
         .saturation(dimmed ? 0 : 1)
         .opacity(dimmed ? 0.5 : 1)
@@ -80,7 +83,7 @@ struct MenuBarLabel: View {
         HStack(spacing: 5) {
             HStack(spacing: -5) {
                 ForEach(Array(agents.enumerated()), id: \.offset) { i, a in
-                    AgentLogo(agentName: a.name, size: 18, dimmed: a.status == .idle || a.status == .done)
+                    AgentLogo(agentName: a.name, size: 18, dimmed: a.status == .idle || a.status == .done, scale: 1)
                         .overlay(RoundedRectangle(cornerRadius: 5)
                             .stroke(Theme.champagne, lineWidth: a.status == .waiting ? 1.5 : 0))
                         .offset(y: a.status == .waiting && hopUp ? -2 : 0)
