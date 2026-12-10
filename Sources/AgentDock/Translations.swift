@@ -274,6 +274,7 @@ enum Translations {
         "浏览器": ("Browser", "ブラウザ"),
         "：": (": ", "："),
         "已在 AgentDock 批准": ("Approved in AgentDock", "AgentDock で承認しました"),
+        "已在 {0} 里处理": ("Handled in {0}", "{0} で対応しました"),
         "已批准：": ("Approved: ", "承認済み："),
         "已在 AgentDock 拒绝": ("Denied in AgentDock", "AgentDock で拒否しました"),
         "用户在 AgentDock 里拒绝了这个操作。": ("The user denied this action in AgentDock.", "ユーザーが AgentDock でこの操作を拒否しました。"),

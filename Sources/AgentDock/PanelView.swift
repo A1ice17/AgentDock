@@ -16,8 +16,10 @@ struct PanelView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             ForEach(store.waiting) { WaitingCard(store: store, session: $0, now: context.date) }
                             if !store.working.isEmpty {
-                                SectionLabel(L("工作中"))
-                                ForEach(store.working) { WorkingCard(session: $0, now: context.date) }
+                                VStack(alignment: .leading, spacing: 0) {
+                                    SectionLabel(L("工作中")).padding(.bottom, 6)
+                                    ForEach(store.working) { WorkingCard(session: $0, now: context.date) }
+                                }
                             }
                             ForEach(store.finished) { session in
                                 FinishedRow(session: session, now: context.date) { store.dismiss(session.id) }
@@ -124,92 +126,96 @@ private struct SectionLabel: View {
     }
 }
 
-private struct CardHeader: View {
-    let session: AgentSession
-    let trailing: String
-    var trailingColor: Color = Theme.secondary
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(session.agentName).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text).fixedSize()
-            Text(session.project).font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(1).truncationMode(.middle)
-            Spacer(minLength: 4)
-            Text(trailing).font(.system(size: 11, weight: .semibold)).foregroundStyle(trailingColor).fixedSize()
-        }
-    }
-}
-
-private struct BadgedLogo: View {
-    let session: AgentSession
-    var body: some View {
-        AgentLogo(agentName: session.agentName, size: 36)
-            .overlay(alignment: .bottomTrailing) { StatusDot(status: session.status).offset(x: 2, y: 2) }
-    }
-}
-
 private struct WaitingCard: View {
     @ObservedObject var store: SessionStore
     let session: AgentSession
     let now: Date
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            BadgedLogo(session: session).hop(true)
-            VStack(alignment: .leading, spacing: 8) {
-                CardHeader(session: session, trailing: L("等待确认 · {0}", shortAgo(session.statusSince, now: now)), trailingColor: Theme.champagne)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                AgentLogo(agentName: session.agentName, size: 30).hop(true)
+                Text(session.agentName).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.text).fixedSize()
+                Text(session.project).font(.system(size: 13)).foregroundStyle(Theme.secondary).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 4)
+                Text(L("等待确认 · {0}", shortAgo(session.statusSince, now: now)))
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.champagne).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 10) {
                 if let cmd = session.waitingCommand {
                     Text(L("需要你批准：")).font(.system(size: 13)).foregroundStyle(Theme.text.opacity(0.92))
-                    CommandBlock(text: cmd)
+                    Text(cmd.hasPrefix("/") ? cmd : "$ " + cmd)
+                        .font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(white: 0.92))
+                        .lineLimit(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Color.black.opacity(0.55)))
                 } else {
                     Text(session.waitingMessage ?? L("等待你的操作")).font(.system(size: 13)).foregroundStyle(Theme.text.opacity(0.92))
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                HStack {
+                HStack(spacing: 8) {
                     DecisionButtons(store: store, session: session)
                     Spacer()
                     Button(L("查看详情 →")) { AppActions.openMain(.session(session.id)) }
-                        .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                        .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(Theme.text.opacity(0.7))
                 }
             }
+            .padding(.leading, 40)
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
     }
 }
 
+/// 工作中的一行：没有卡片底，行与行之间一根细线；右边大号步数，底部一根会动的进度线
 private struct WorkingCard: View {
     let session: AgentSession
     let now: Date
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            BadgedLogo(session: session)
-            VStack(alignment: .leading, spacing: 5) {
-                CardHeader(session: session, trailing: shortAgo(session.turnStartedAt ?? session.statusSince, now: now))
+        HStack(alignment: .center, spacing: 12) {
+            AgentLogo(agentName: session.agentName, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(session.agentName).font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.text).fixedSize()
+                    Text(session.project).font(.system(size: 13)).foregroundStyle(Theme.secondary).lineLimit(1).truncationMode(.middle)
+                }
                 if let task = session.task {
-                    Text(task).font(.system(size: 13)).foregroundStyle(Theme.text.opacity(0.9)).lineLimit(2)
+                    Text(task).font(.system(size: 13)).foregroundStyle(Theme.text.opacity(0.92)).lineLimit(2)
                 }
-                HStack(spacing: 0) {
-                    Text(session.activity ?? L("工作中")).foregroundStyle(Theme.text.opacity(0.8)).lineLimit(1).truncationMode(.tail)
-                    Text(stats).foregroundStyle(Theme.secondary).fixedSize()
-                }
-                .font(.system(size: 11))
+                Text(detail).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1).truncationMode(.tail)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
+            bigProgress
         }
-        .padding(12)
-        .background(Theme.card)
-        .background(RowFill(fraction: stepProgress(session)))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 6).padding(.top, 10).padding(.bottom, 18)
+        .background(RowFill(fraction: stepProgress(session), inset: 6))
+        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) }
+        .contentShape(Rectangle())
         .onTapGesture { TerminalLauncher.activate(session.terminal) }
         .help(L("回到 {0} 所在的终端", session.agentName))
     }
 
-    private var stats: String {
-        var parts = [" · " + progressLabel(session)]
+    /// 「9 步」「3 / 5」：数字大，单位小
+    private var bigProgress: some View {
+        let number: String, unit: String
+        if let total = session.reportedTotal, total > 0 {
+            number = "\(session.reportedDone ?? 0)"; unit = " / \(total)"
+        } else {
+            number = "\(session.toolCount)"
+            unit = L("{0} 步", session.toolCount).replacingOccurrences(of: "\(session.toolCount)", with: "")
+        }
+        return (Text(number).font(.system(size: 22, weight: .bold))
+                + Text(unit).font(.system(size: 12, weight: .semibold)))
+            .foregroundStyle(Theme.text).tracking(-0.3).fixedSize()
+    }
+
+    private var detail: String {
+        var parts = [session.activity ?? L("工作中")]
         if !session.editedFiles.isEmpty { parts.append(L("改了 {0} 个文件", session.editedFiles.count)) }
+        parts.append(shortAgo(session.turnStartedAt ?? session.statusSince, now: now))
         return parts.joined(separator: " · ")
     }
 }

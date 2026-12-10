@@ -45,10 +45,11 @@ final class StatusItemController: NSObject {
             .sink { [weak self] image in self?.statusItem.button?.image = image }
     }
 
-    func showPopover() {
+    /// takeFocus: false 只显示不抢键盘（调试截图用，免得用户别处的按键落到「批准」上）
+    func showPopover(takeFocus: Bool = true) {
         guard let button = statusItem.button, !popover.isShown else { return }
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
+        if takeFocus { popover.contentViewController?.view.window?.makeKey() }
     }
 
     func closePopover() { popover.performClose(nil) }

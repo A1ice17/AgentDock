@@ -9,13 +9,17 @@ final class EventServer {
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "agentdock.server")
     private let onEvent: ([String: Any], [String: String]) -> Void
-    /// 权限请求：hook 挂着连接等结果，reply(nil) 表示交回终端处理
-    private let onDecide: ([String: Any], [String: String], @escaping @Sendable (Data?) -> Void) -> Void
+    /// 权限请求：hook 挂着连接等结果，reply(nil) 表示交回终端处理。每个请求带一个 token。
+    private let onDecide: ([String: Any], [String: String], UUID, @escaping @Sendable (Data?) -> Void) -> Void
+    /// hook 在我们回答前就断开了：agent 那边已经自己处理了这个权限请求（用户在终端里点了）
+    private let onDecideGone: (UUID) -> Void
 
     init(onEvent: @escaping ([String: Any], [String: String]) -> Void,
-         onDecide: @escaping ([String: Any], [String: String], @escaping @Sendable (Data?) -> Void) -> Void) {
+         onDecide: @escaping ([String: Any], [String: String], UUID, @escaping @Sendable (Data?) -> Void) -> Void,
+         onDecideGone: @escaping (UUID) -> Void) {
         self.onEvent = onEvent
         self.onDecide = onDecide
+        self.onDecideGone = onDecideGone
     }
 
     func start() throws {
@@ -50,9 +54,15 @@ final class EventServer {
                 if request.method == "POST", request.path == "/decide",
                    let json = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any] {
                     let once = Once()
-                    self.onDecide(json, request.headers) { [weak self] body in
+                    let token = UUID()
+                    self.onDecide(json, request.headers, token) { [weak self] body in
                         guard once.fire() else { return }
                         self?.queue.async { self?.respond(conn, body: body) }
+                    }
+                    self.watchClose(conn) { [weak self] in
+                        guard once.fire() else { return }
+                        conn.cancel()
+                        self?.onDecideGone(token)
                     }
                     return
                 }
@@ -65,6 +75,13 @@ final class EventServer {
             }
             if isComplete { conn.cancel(); return }
             self.receive(conn, buffer: buffer)
+        }
+    }
+
+    /// 请求已经收完，hook 不会再发东西；再收到「结束」或出错，就是对方断开了
+    private func watchClose(_ conn: NWConnection, gone: @escaping () -> Void) {
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 1024) { [weak self] _, _, isComplete, error in
+            if isComplete || error != nil { gone() } else { self?.watchClose(conn, gone: gone) }
         }
     }
 

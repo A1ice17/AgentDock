@@ -21,6 +21,7 @@ final class SessionStore: ObservableObject {
     private var hopUp = false
     /// 挂着等结果的权限请求：会话 id → 回复
     private var decisionReplies: [String: @Sendable (Data?) -> Void] = [:]
+    private var decisionTokens: [String: UUID] = [:]
     /// 已接入的 agent（读配置文件有开销，缓存起来，接入状态变化时刷新）
     @Published private(set) var connectedAgents: [AgentKind] = AgentKind.connected
     /// 弹窗：会话进入「等你」或「完成」时通知 PopupController
@@ -345,7 +346,7 @@ final class SessionStore: ObservableObject {
     // MARK: - 在 AgentDock 里批准 / 拒绝
 
     /// hook 脚本把 PermissionRequest 发到 /decide 并挂着等，30 秒内没处理就交回终端
-    func requestDecision(_ json: [String: Any], headers: [String: String], reply: @escaping @Sendable (Data?) -> Void) {
+    func requestDecision(_ json: [String: Any], headers: [String: String], token: UUID, reply: @escaping @Sendable (Data?) -> Void) {
         let agent = AgentKind.from(header: headers["x-agentdock-agent"])
         guard let rawSid = json["session_id"] as? String else { reply(nil); return }
         let sid = agent == .claude ? rawSid : "\(agent.rawValue):\(rawSid)"
@@ -353,11 +354,25 @@ final class SessionStore: ObservableObject {
         ingest(json, headers: headers)
         guard var s = sessions[sid], s.status == .waiting else { reply(nil); return }
         decisionReplies[sid] = reply
+        decisionTokens[sid] = token
         s.canDecide = true
         sessions[sid] = s
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.decisionWait) { [weak self] in
             self?.releaseDecision(sid, body: nil)
         }
+    }
+
+    /// hook 在我们回答前断开：用户已经在 agent 自己的界面里批准 / 拒绝了，收起「需要你」
+    func decisionHandledElsewhere(_ token: UUID) {
+        guard let sid = decisionTokens.first(where: { $0.value == token })?.key else { return }
+        decisionTokens[sid] = nil
+        decisionReplies[sid] = nil
+        guard var s = sessions[sid], s.status == .waiting else { return }
+        s.log(.tool, L("已在 {0} 里处理", s.agentName))
+        s.waitingMessage = nil; s.waitingCommand = nil; s.canDecide = false
+        setStatus(&s, .working)
+        sessions[sid] = s
+        renderMenuBarImage()
     }
 
     enum Decision { case allow, deny, terminal }
@@ -386,6 +401,7 @@ final class SessionStore: ObservableObject {
     }
 
     private func releaseDecision(_ sid: String, body: Data?) {
+        decisionTokens[sid] = nil
         guard let reply = decisionReplies.removeValue(forKey: sid) else { return }
         reply(body)
         if body == nil, var s = sessions[sid], s.canDecide {

@@ -17,7 +17,11 @@ case "$agent" in claude|codex|qwen|workbuddy|zcode)
       -H "X-AgentDock-Term: ${term}" \
       -H "X-AgentDock-Agent: ${agent}" \
       --data-binary @- \
-      http://127.0.0.1:47321/decide 2>/dev/null
+      http://127.0.0.1:47321/decide 2>/dev/null &
+    pid=$!
+    # 你在 agent 自己的界面里先批准 / 拒绝了，agent 会停掉这个 hook：连 curl 一起停，AgentDock 才知道该收起弹窗
+    trap 'kill "$pid" 2>/dev/null; exit 0' TERM INT HUP
+    wait "$pid"
     exit 0
   fi
 esac

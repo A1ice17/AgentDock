@@ -101,8 +101,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let store = self.store
         let server = EventServer(onEvent: { json, headers in
             Task { @MainActor in store.ingest(json, headers: headers) }
-        }, onDecide: { json, headers, reply in
-            Task { @MainActor in store.requestDecision(json, headers: headers, reply: reply) }
+        }, onDecide: { json, headers, token, reply in
+            Task { @MainActor in store.requestDecision(json, headers: headers, token: token, reply: reply) }
+        }, onDecideGone: { token in
+            Task { @MainActor in store.decisionHandledElsewhere(token) }
         })
         do {
             try server.start()
@@ -119,6 +121,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         AppActions.openMain = { [weak self] page in statusItem.closePopover(); self?.mainWindow.show(page: page) }
         AppActions.toggleFloating = { [weak self] in statusItem.closePopover(); self?.floating.toggle() }
         AppActions.showPanel = { statusItem.showPopover() }
+        // 调试：AGENTDOCK_DEBUG_PANEL=1 启动后自动打开菜单栏面板，方便截图
+        if ProcessInfo.processInfo.environment["AGENTDOCK_DEBUG_PANEL"] != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { statusItem.showPopover(takeFocus: false) }
+        }
         AppActions.showOnboarding = { [weak self] in statusItem.closePopover(); self?.onboarding.show() }
         upgradeOldHooks()
         let defaults = UserDefaults.standard
