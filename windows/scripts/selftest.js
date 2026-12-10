@@ -151,6 +151,22 @@ async function main() {
     assert.ok(t.includes('[other]\na = 1') && t.includes('model = "x"'), t)
   })
 
+  console.log('antigravity')
+  await check('the plugin never hooks PreToolUse (Antigravity treats {} as deny)', () => {
+    A.connect('antigravity')
+    const spec = JSON.parse(fs.readFileSync(A.AGENTS.antigravity.config(), 'utf8')).agentdock
+    assert.ok(!spec.PreToolUse && spec.PostToolUse, JSON.stringify(spec))
+  })
+  await check('an old plugin with PreToolUse is rewritten on startup', () => {
+    const f = A.AGENTS.antigravity.config()
+    const old = JSON.parse(fs.readFileSync(f, 'utf8'))
+    old.agentdock.PreToolUse = old.agentdock.PostToolUse
+    fs.writeFileSync(f, JSON.stringify(old))
+    A.antigravityRefreshIfInstalled()
+    assert.ok(!JSON.parse(fs.readFileSync(f, 'utf8')).agentdock.PreToolUse)
+    A.disconnect('antigravity')
+  })
+
   console.log('sessions')
   const { Store } = require('../src/main/store')
   const store = new Store()

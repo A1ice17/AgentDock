@@ -588,6 +588,7 @@ async function main() {
   A.refreshScriptIfInstalled()
   M.refreshLauncherIfInstalled()
   A.opencodeRefreshIfInstalled()
+  A.antigravityRefreshIfInstalled()
   refreshConnected()
 
   Server.start(store)

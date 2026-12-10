@@ -112,7 +112,8 @@ const AGENTS = {
     name: 'Antigravity',
     config: () => path.join(antigravityDir(), 'hooks.json'),
     installed: () => exists(antigravityRoot()) || anyExists(programs('Antigravity')),
-    events: ['SessionStart', 'PreInvocation', 'PreToolUse', 'PostToolUse', 'Stop'],
+    // 不接 PreToolUse：它要求回答「允许 / 拒绝」，回空对象会被新版 Antigravity 当成拒绝
+    events: ['SessionStart', 'PreInvocation', 'PostToolUse', 'Stop'],
   },
   cursor: {
     name: 'Cursor',
@@ -407,6 +408,13 @@ function antigravityConnect() {
   for (const e of AGENTS.antigravity.events) spec[e] = ['PreToolUse', 'PostToolUse'].includes(e) ? [{ matcher: '*', hooks: [handler] }] : [handler]
   writeJSON(path.join(antigravityDir(), 'hooks.json'), { agentdock: spec })
 }
+/// 0.2.1 及以前接了 PreToolUse，会拦下 Antigravity 的所有工具调用：启动时改写成新格式
+function antigravityRefreshIfInstalled() {
+  try {
+    const spec = JSON.parse(fs.readFileSync(AGENTS.antigravity.config(), 'utf8')).agentdock
+    if (spec && spec.PreToolUse) antigravityConnect()
+  } catch {}
+}
 function antigravityDisconnect() {
   for (const f of ['hooks.json', 'agentdock-hook.cmd']) try { fs.unlinkSync(path.join(antigravityDir(), f)) } catch {}
   antigravityCleanUp()
@@ -526,5 +534,5 @@ module.exports = {
   AGENTS, IDS, hookScriptPath, hookCommand, hookScript, installScript, refreshScriptIfInstalled,
   isConnected, changeSummary, connect, disconnect, codexHome, workbuddyHome, copilotHome,
   kimiHome, opencodeDir, antigravityDir, antigravityEnsurePlugin, antigravityCleanUp, dshHooksFile, yamlString,
-  zcodeHome, opencodeRefreshIfInstalled, programs, CodexTrust,
+  zcodeHome, opencodeRefreshIfInstalled, antigravityRefreshIfInstalled, programs, CodexTrust,
 }

@@ -108,8 +108,9 @@ enum AgentKind: String, CaseIterable, Identifiable {
         case .kimi: ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "PermissionResult", "Notification", "Stop", "SessionEnd"]
         // DeepSeek Harness 借用 Claude Code 格式的 hook 插件，它只支持这 5 个
         case .deepseek: ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"]
-        // Antigravity 没有「用户提交」事件，用 PreInvocation（每次调用模型前）里的 lastUserInput 判断新一轮
-        case .antigravity: ["SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop"]
+        // Antigravity 没有「用户提交」事件，用 PreInvocation（每次调用模型前）里的 lastUserInput 判断新一轮。
+        // 不接 PreToolUse：它要求 hook 回答「允许 / 拒绝」，回空对象会被新版 Antigravity 当成拒绝，拦下所有工具调用
+        case .antigravity: ["SessionStart", "PreInvocation", "PostToolUse", "Stop"]
         // Cursor 的 preToolUse 要求输出「允许 / 拒绝」，我们不碰它的权限，只用事后的 postToolUse
         case .cursor: ["sessionStart", "beforeSubmitPrompt", "postToolUse", "postToolUseFailure", "stop", "sessionEnd"]
         // Copilot CLI 用大驼峰事件名时，数据字段和 Claude Code 一样
@@ -148,6 +149,11 @@ enum AgentKind: String, CaseIterable, Identifiable {
 
     /// 旧版本接入的配置（PermissionRequest 只等 5 秒、或命令没带 agent 名）需要升级
     var needsUpgrade: Bool {
+        // 0.2.1 及以前的 Antigravity 插件接了 PreToolUse，会拦下 Antigravity 的所有工具调用
+        if self == .antigravity {
+            guard isConnected, let spec = (try? JSONHooks.read(configURL))?["agentdock"] as? [String: Any] else { return false }
+            return spec["PreToolUse"] != nil
+        }
         guard self == .claude || self == .codex, isConnected,
               let hooks = (try? JSONHooks.read(configURL))?["hooks"] as? [String: Any] else { return false }
         let ours = ((hooks["PermissionRequest"] as? [[String: Any]]) ?? []).flatMap { ($0["hooks"] as? [[String: Any]]) ?? [] }

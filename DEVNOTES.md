@@ -325,3 +325,10 @@ open "agentdock://connect?name=My%20Agent&hooks=~/.myagent/settings.json&mcp=~/.
 4. 设计稿里还没做的：「卡住了」状态（可从 StopFailure / 工具失败推断）、AI 风险评估、LLM 进度摘要、菜单栏用 logo 表示状态
 5. 设置项：批准等待时长、是否用系统通知代替弹窗
 6. 批准等待时长支持更长（要改 hook 超时并升级已接入的配置）
+
+## 6.4.10 Antigravity 插件拦下所有工具调用（0.2.2，2026-12-10）
+- 现象：Antigravity 2.39 里每次工具调用都报 `tool call denied by pre-tool hook: `（原因为空）
+- 原因：Antigravity 的 PreToolUse hook 必须在 stdout 回 `{"decision": "allow|deny|ask|force_ask"}`，我们回的 `{}` 被插件 hook 当成拒绝（官方文档说用户级 hook 会 fail open，插件里实际不是）
+- 修法：Antigravity 不再接 PreToolUse，只用 PostToolUse；也不回 `allow`，以免绕过它自己的权限确认。代价是 Antigravity 提问（ask_question / notify_user）不再显示成「需要你」
+- 旧版装的插件：Mac 在启动时 `needsUpgrade` → 重新 connect；Windows `antigravityRefreshIfInstalled()`。selftest 有回归用例
+- 已在真实的 Antigravity 2.39 会话里验证：修复后工具调用全部正常

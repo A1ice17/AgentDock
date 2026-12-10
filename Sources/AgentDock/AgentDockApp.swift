@@ -139,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     /// 旧版本接入的 Claude Code / Codex：升级成能在 AgentDock 里批准的新配置（只改 AgentDock 自己的条目，先备份）
     private func upgradeOldHooks() {
-        let targets = [AgentKind.claude, .codex].filter(\.needsUpgrade)
+        let targets = [AgentKind.claude, .codex, .antigravity].filter(\.needsUpgrade)
         guard !targets.isEmpty else { return }
         DispatchQueue.global(qos: .utility).async {
             for agent in targets {
