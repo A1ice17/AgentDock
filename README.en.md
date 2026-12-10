@@ -67,7 +67,13 @@ curl -fsSL https://raw.githubusercontent.com/A1ice17/AgentDock/main/scripts/inst
 
 ### Manual install
 
-**Download** `AgentDock-<version>-macos-universal.zip` (Apple silicon and Intel) from [Releases](https://github.com/A1ice17/AgentDock/releases), unzip it and drag `AgentDock.app` into Applications. The app isn't notarized, so the first time, right-click it in Finder → Open. Requires macOS 14 or later.
+**Download** `AgentDock-<version>-macos-universal.zip` (Apple silicon and Intel) from [Releases](https://github.com/A1ice17/AgentDock/releases), unzip it and drag `AgentDock.app` into Applications. Requires macOS 14 or later.
+
+The app isn't notarized, so the first time macOS says it can't verify the developer. That isn't a malware warning; Apple just doesn't know who made it:
+- **macOS 15 and later**: double-click once so it's blocked, then open **System Settings → Privacy & Security**, click **Open Anyway** near the bottom and confirm with your password
+- **macOS 14**: right-click `AgentDock.app` in Finder → **Open**, then **Open** again in the dialog
+
+Installing with the one-line command above skips this prompt. Only allow it if you downloaded the app from this repo's Releases.
 
 **Build it yourself**: requires macOS 14 or later and Xcode or the Command Line Tools (Swift 5.10+).
 
@@ -82,7 +88,7 @@ On first launch a welcome guide walks you through choosing a language, picking t
 
 To keep using it, drag `build/AgentDock.app` into your Applications folder and turn on **Launch at login** in AgentDock's settings.
 
-> The app is ad-hoc signed locally. If you got a prebuilt copy from someone else, macOS may block it the first time; right-click it in Finder and choose **Open**.
+> The app is ad-hoc signed locally. If you got a prebuilt copy from someone else, macOS may block it the first time; allow it with the steps under **Download** above.
 
 ## Windows version
 

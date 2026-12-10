@@ -67,7 +67,13 @@ curl -fsSL https://raw.githubusercontent.com/A1ice17/AgentDock/main/scripts/inst
 
 ### 手動インストール
 
-**ダウンロード**：[Releases](https://github.com/A1ice17/AgentDock/releases) から `AgentDock-<バージョン>-macos-universal.zip`（Apple シリコンと Intel の両対応）をダウンロードし、解凍した `AgentDock.app` を「アプリケーション」に移動します。公証されていないため、初回は Finder で右クリック → 開く を選んでください。macOS 14 以降が必要です。
+**ダウンロード**：[Releases](https://github.com/A1ice17/AgentDock/releases) から `AgentDock-<バージョン>-macos-universal.zip`（Apple シリコンと Intel の両対応）をダウンロードし、解凍した `AgentDock.app` を「アプリケーション」に移動します。macOS 14 以降が必要です。
+
+アプリは公証されていないため、初回は「開発元を検証できません」と表示されます。ウイルスの警告ではなく、Apple が開発者を確認できていないという意味です：
+- **macOS 15 以降**：一度ダブルクリックしてブロックされたあと、「システム設定 → プライバシーとセキュリティ」を開き、下のほうの「このまま開く」をクリックしてパスワードで確認します
+- **macOS 14**：Finder で `AgentDock.app` を右クリック →「開く」、ダイアログでもう一度「開く」を選びます
+
+上の 1 行コマンドでインストールした場合、この表示は出ません。このリポジトリの Releases からダウンロードしたときだけ許可してください。
 
 **自分でビルドする**：macOS 14 以降と、Xcode または Command Line Tools（Swift 5.10 以降）が必要です。
 
@@ -82,7 +88,7 @@ open build/AgentDock.app
 
 継続して使う場合は、`build/AgentDock.app` を「アプリケーション」フォルダに移動し、AgentDock の設定で「ログイン時に起動」をオンにしてください。
 
-> アプリはローカルの ad-hoc 署名です。ほかの人からビルド済みのアプリを受け取った場合、初回起動時に macOS にブロックされることがあります。Finder で右クリック →「開く」を選んでください。
+> アプリはローカルの ad-hoc 署名です。ほかの人からビルド済みのアプリを受け取った場合、初回起動時に macOS にブロックされることがあります。上の「ダウンロード」の手順で許可してください。
 
 ## Windows 版
 

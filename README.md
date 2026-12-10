@@ -67,7 +67,13 @@ curl -fsSL https://raw.githubusercontent.com/A1ice17/AgentDock/main/scripts/inst
 
 ### 手动安装
 
-**直接下载**：在 [Releases](https://github.com/A1ice17/AgentDock/releases) 下载 `AgentDock-<版本>-macos-universal.zip`（Apple 芯片和 Intel 通用），解压后把 `AgentDock.app` 拖进「应用程序」。app 没有经过苹果公证，第一次打开时在 Finder 里右键 → 打开。需要 macOS 14 或更高版本。
+**直接下载**：在 [Releases](https://github.com/A1ice17/AgentDock/releases) 下载 `AgentDock-<版本>-macos-universal.zip`（Apple 芯片和 Intel 通用），解压后把 `AgentDock.app` 拖进「应用程序」。需要 macOS 14 或更高版本。
+
+app 没有经过苹果公证，第一次打开时 macOS 会提示「无法验证开发者」。这不是检测到病毒，只是苹果不认识开发者：
+- **macOS 15 及以上**：先双击一次让它被拦，然后打开「系统设置 → 隐私与安全性」，在页面下方点「仍要打开」，输入密码确认
+- **macOS 14**：在访达里右键 `AgentDock.app` → 打开，在弹窗里再点「打开」
+
+用上面的一行命令安装不会出现这个提示。只有确认 app 是从本仓库的 Releases 下载的，才这样放行。
 
 **自己编译**：需要 macOS 14 或更高版本，以及 Xcode 或 Command Line Tools（Swift 5.10+）。
 
@@ -82,7 +88,7 @@ open build/AgentDock.app
 
 想长期使用，可以把 `build/AgentDock.app` 拖进「应用程序」文件夹，再在 AgentDock 的设置里打开「开机自动启动」。
 
-> app 使用本地 ad-hoc 签名。如果从别人那里拿到编译好的 app，第一次打开时 macOS 可能拦截，在 Finder 里右键 → 打开即可。
+> app 使用本地 ad-hoc 签名。如果从别人那里拿到编译好的 app，第一次打开时 macOS 可能拦截，按上面「直接下载」里的步骤放行即可。
 
 ## Windows 版
 

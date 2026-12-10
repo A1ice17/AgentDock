@@ -62,6 +62,7 @@ If a line printed by `--connect` contains a `note=…`, pass it on to the user (
 - **Connected agents only start reporting after they restart.** Ask the user to fully quit and reopen them (including you, if you were connected).
 - AgentDock lives in the menu bar (macOS) or the system tray (Windows; it may be hidden under "^"). A floating window shows the agents; when one needs approval, a popup appears.
 - On Windows, the first launch of an unsigned app can show SmartScreen: "More info → Run anyway".
+- On macOS, the install script removes the download quarantine flag, so there is no "unverified developer" prompt. If the user later downloads the zip by hand, macOS 15+ needs System Settings → Privacy & Security → Open Anyway (macOS 14: right-click → Open).
 
 ## Uninstall / disconnect
 
