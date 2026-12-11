@@ -195,6 +195,8 @@ final class FloatingPanelController {
     private func setSize(_ newSize: CGSize) {
         guard newSize.width > 1, newSize.height > 1 else { return }
         size = newSize
+        // 拖动中不改窗口：否则会把窗口拽回拖动前的位置，松手后 finishDrag 会再摆一次
+        guard !dragging else { return }
         if let panel { apply(newSize, to: panel) }
     }
 
@@ -277,6 +279,7 @@ struct MiniPanelView: View {
         // 上面量的是当前显示的形态；列表收起后仍记得它上次多大
         .onChange(of: windowSize, initial: true) { _, size in onSize(size) }
         .onChange(of: stripSize) { _, s in dock.stripLength = s.height }
+        .modifier(WindowDrag())
         .focusEffectDisabled()
         .environment(\.colorScheme, .dark)
     }
@@ -461,6 +464,26 @@ struct MiniPanelView: View {
         }
         .padding(.vertical, 8)
         .frame(width: 52)
+    }
+}
+
+// MARK: - 拖动窗口
+
+/// 系统的「按住背景拖窗口」碰到带点击手势的地方（贴边的岛、平台行）就不起作用了，窗口会像卡住一样。
+/// 这里自己接：按下后移动超过 3pt 就交给系统拖窗口；没移动就是普通点击，点击手势照常触发。
+private struct WindowDrag: ViewModifier {
+    @State private var started = false
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(
+            DragGesture(minimumDistance: 3, coordinateSpace: .global)
+                .onChanged { _ in
+                    guard !started, let event = NSApp.currentEvent, let window = event.window else { return }
+                    started = true
+                    window.performDrag(with: event)   // 一直到松手才返回
+                    DispatchQueue.main.async { started = false }
+                }
+                .onEnded { _ in started = false }
+        )
     }
 }
 
