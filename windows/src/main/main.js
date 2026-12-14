@@ -453,9 +453,10 @@ const handlers = {
     const w = win.floating
     if (!w || w.isDestroyed()) return
     const c = screen.getCursorScreenPoint()
-    if (phase === 'start') { floatDrag = { cx: c.x, cy: c.y, pos: w.getPosition() }; return }
+    if (phase === 'start') { const b = w.getBounds(); floatDrag = { cx: c.x, cy: c.y, right: b.x + b.width, top: b.y }; return }
     if (!floatDrag) return
-    if (phase === 'move') w.setPosition(Math.round(floatDrag.pos[0] + c.x - floatDrag.cx), Math.round(floatDrag.pos[1] + c.y - floatDrag.cy))
+    // 记右上角：拖动中内容变宽（往左展开）也不会让窗口跳
+    if (phase === 'move') w.setPosition(Math.round(floatDrag.right + c.x - floatDrag.cx - w.getSize()[0]), Math.round(floatDrag.top + c.y - floatDrag.cy))
     if (phase === 'end') { const b = w.getBounds(); B.setPref('floatingAnchor', { right: b.x + b.width, top: b.y }); floatDrag = null }
   },
   floatRects: (e, rects) => { if (sender(e) === win.floating && Array.isArray(rects)) floatRects = rects.slice(0, 8).map((r) => ({ x: +r.x || 0, y: +r.y || 0, w: +r.w || 0, h: +r.h || 0 })) },
@@ -586,6 +587,11 @@ async function main() {
   B.setSystemLocales(app.getPreferredSystemLanguages())
 
   A.refreshScriptIfInstalled()
+  // 已接入的 agent：权限请求改走带 decide 的新入口（重新接入一次，会先备份配置）
+  // 只在 Windows 上：在 Mac 上开发调试时不能把 Mac 版的 hook 改成 Windows 的
+  for (const id of process.platform === 'win32' ? A.IDS.filter((x) => A.needsDecideUpgrade(x)) : []) {
+    try { await A.connect(id) } catch (e) { console.error('AgentDock: upgrade', id, 'failed', e.message) }
+  }
   M.refreshLauncherIfInstalled()
   A.opencodeRefreshIfInstalled()
   A.antigravityRefreshIfInstalled()

@@ -376,6 +376,21 @@ class Store extends EventEmitter {
     this.changed()
   }
 
+  /// hook 在我们回答前断开：用户已经在 agent 里处理了。只认当前挂着的那一个请求（reply 相同），
+  /// 免得旧连接断开时把新的请求也收掉
+  decisionHandledElsewhere(sid, reply) {
+    const d = this.decisionReplies.get(sid)
+    if (!d || d.reply !== reply) return
+    this.decisionReplies.delete(sid)
+    clearTimeout(d.timer)
+    const s = this.sessions.get(sid)
+    if (!s || s.status !== 'waiting') return
+    this.log(s, 'tool', L('已在 {0} 里处理', s.agentName))
+    s.waitingMessage = null; s.waitingCommand = null; s.canDecide = false
+    this.setStatus(s, 'working')
+    this.changed()
+  }
+
   releaseDecision(sid, body) {
     const d = this.decisionReplies.get(sid)
     if (!d) return

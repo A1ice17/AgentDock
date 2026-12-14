@@ -16,16 +16,17 @@ const shells = [
   ['powershell', (c) => ['powershell.exe', ['-NoProfile', '-Command', c]]],
 ].concat(bash ? [['git-bash', (c) => [bash, ['-c', c]]]] : [])
 
-function run(shell, cmd, input, env = {}) {
+function start(shell, cmd, input, env = {}) {
   const [exe, args] = shell(cmd)
-  return new Promise((resolve) => {
-    const p = spawn(exe, args, { env: { ...process.env, ...env }, windowsVerbatimArguments: exe === 'cmd.exe' })
-    let out = ''
-    p.stdout.on('data', (d) => (out += d))
-    p.on('close', (code) => resolve({ code, out: out.trim() }))
-    p.stdin.end(JSON.stringify(input))
-  })
+  const p = spawn(exe, args, { env: { ...process.env, ...env }, windowsVerbatimArguments: exe === 'cmd.exe' })
+  let out = ''
+  p.stdout.on('data', (d) => (out += d))
+  const done = new Promise((resolve) => p.on('close', (code) => resolve({ code, out: out.trim() })))
+  p.stdin.end(JSON.stringify(input))
+  return { p, done }
 }
+const run = (shell, cmd, input, env) => start(shell, cmd, input, env).done
+const waitFor = async (cond, ms = 8000) => { for (let t = 0; t < ms && !cond(); t += 100) await new Promise((r) => setTimeout(r, 100)); return cond() }
 
 let failed = 0
 async function check(name, fn) { try { await fn(); console.log('  ✓ ' + name) } catch (e) { failed++; console.log('  ✗ ' + name + '\n    ' + e.message) } }
@@ -49,12 +50,21 @@ async function check(name, fn) { try { await fn(); console.log('  ✓ ' + name) 
     })
     await check(`${name}: permission request held, Approve returned on stdout`, async () => {
       const sid = 'perm-' + name
-      const pending = run(shell, A.hookCommand('claude'), { hook_event_name: 'PermissionRequest', session_id: sid, cwd: 'C:\\x', tool_name: 'Bash', tool_input: { command: 'npm test' } })
-      for (let i = 0; i < 40 && !(store.sessions.get(sid) || {}).canDecide; i++) await new Promise((r) => setTimeout(r, 100))
+      // 权限请求在 agent 配置里走带 decide 的入口（PowerShell 小助手挂着等）
+      const pending = run(shell, A.hookCommand('claude') + ' decide', { hook_event_name: 'PermissionRequest', session_id: sid, cwd: 'C:\\x', tool_name: 'Bash', tool_input: { command: 'npm test' } })
+      await waitFor(() => (store.sessions.get(sid) || {}).canDecide)
       assert.ok(store.sessions.get(sid).canDecide, 'not waiting for decision')
       store.decide(sid, 'allow')
       const r = await pending
       assert.strictEqual(JSON.parse(r.out).hookSpecificOutput.decision.behavior, 'allow', 'stdout: ' + r.out)
+    })
+    await check(`${name}: agent stops the hook → "needs you" clears`, async () => {
+      const sid = 'gone-' + name
+      const h = start(shell, A.hookCommand('claude') + ' decide', { hook_event_name: 'PermissionRequest', session_id: sid, cwd: 'C:\\x', tool_name: 'Bash', tool_input: { command: 'npm test' } })
+      assert.ok(await waitFor(() => (store.sessions.get(sid) || {}).canDecide), 'not waiting for decision')
+      h.p.kill()
+      assert.ok(await waitFor(() => store.sessions.get(sid).status === 'working', 5000), 'still ' + store.sessions.get(sid).status)
+      await h.done
     })
     await check(`${name}: cursor reply from AgentDock`, async () => {
       const r = await run(shell, A.hookCommand('cursor'), { hook_event_name: 'beforeSubmitPrompt', conversation_id: 'c-' + name, prompt: 'x' })
@@ -66,7 +76,7 @@ async function check(name, fn) { try { await fn(); console.log('  ✓ ' + name) 
   for (const [name, shell] of shells) {
     await check(`${name}: AgentDock closed → agent not blocked, cursor fallback`, async () => {
       const t = Date.now()
-      const a = await run(shell, A.hookCommand('claude'), { hook_event_name: 'PermissionRequest', session_id: 'z', cwd: 'C:\\x' })
+      const a = await run(shell, A.hookCommand('claude') + ' decide', { hook_event_name: 'PermissionRequest', session_id: 'z', cwd: 'C:\\x' })
       const c = await run(shell, A.hookCommand('cursor'), { hook_event_name: 'stop', conversation_id: 'z' })
       assert.strictEqual(a.code, 0); assert.strictEqual(a.out, '')
       assert.strictEqual(c.out, '{"continue":true}', 'cursor stdout: ' + c.out)

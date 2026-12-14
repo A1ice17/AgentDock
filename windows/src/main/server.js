@@ -38,8 +38,8 @@ function start(store, onReady) {
           res.writeHead(200, { 'Content-Type': 'application/json' })
           res.end(body || '')
         }
-        // hook 被 agent 取消（你在终端里先处理了）：收回挂着的请求
-        res.on('close', () => { if (!answered) { answered = true; store.releaseDecision(store.sidFor(agent, json.session_id), null) } })
+        // hook 被 agent 取消（你在 agent 自己的界面里先批准 / 拒绝了）：收回挂着的请求，并收起「需要你」
+        res.on('close', () => { if (!answered) { answered = true; store.decisionHandledElsewhere(store.sidFor(agent, json.session_id), reply) } })
         store.requestDecision(json, headers, reply)
         return
       }

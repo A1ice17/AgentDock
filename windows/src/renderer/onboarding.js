@@ -35,7 +35,7 @@ export function Onboarding() {
       <span class="f14 secondary" style="text-align:center;max-width:420px">${L('把本机所有 AI 编程 agent 的状态放在托盘里：谁在工作、做到哪了、谁在等你批准。')}</span>
       <div class="col gap10" style="padding-top:6px">
         ${bullet('var(--champagne)', L('需要你时：托盘图标跳动、弹窗、响一声，部分 agent 可以直接批准'))}
-        ${bullet('var(--mint)', L('工作中：卡片底色随进度铺满'))}
+        ${bullet('var(--mint)', L('工作中：白色，底部细线随进度前进'))}
         ${bullet(null, L('只在本机运行，不联网、不上传任何数据'), 'lock')}
       </div>
       <div class="row gap10" style="padding-top:14px">

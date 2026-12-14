@@ -92,13 +92,41 @@ struct PanelView: View {
 
     private var footer: some View {
         HStack {
-            Text(L("本地运行 · 不联网")).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+            if store.waiting.isEmpty && store.working.isEmpty {
+                Text(L("本地运行 · 不联网")).font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+            } else {
+                StatusCapsule(waiting: store.waiting.count, working: store.working.count)
+            }
             Spacer()
             Button(L("+ 接入更多 Agent")) { AppActions.openMain(.connect) }
                 .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(Theme.secondary)
         }
         .padding(.horizontal, 4).padding(.top, 8)
         .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+    }
+}
+
+/// 底部的状态胶囊：「● 1 需要你 · ● 2 工作中」，有事时替换「本地运行 · 不联网」
+private struct StatusCapsule: View {
+    let waiting: Int
+    let working: Int
+    var body: some View {
+        HStack(spacing: 8) {
+            if waiting > 0 { item(L("{0} 需要你", waiting), color: Theme.champagne) }
+            if waiting > 0 && working > 0 {
+                Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: 10)
+            }
+            if working > 0 { item(L("{0} 工作中", working), color: Theme.text) }
+        }
+        .padding(.horizontal, 10).frame(height: 24)
+        .background(Capsule().fill(Color.white.opacity(0.07)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+    }
+    private func item(_ text: String, color: Color) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(color)
+        }
     }
 }
 

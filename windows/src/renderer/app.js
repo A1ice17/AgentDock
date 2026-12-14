@@ -1,7 +1,7 @@
 // 入口：按 ?view= 渲染托盘面板 / 浮窗 / 弹窗 / 主窗口 / 引导 / 后台（声音、托盘图标）
 import {
   html, render, useState, useEffect, useLayoutEffect, useRef, ad, view, boot, useAppState, useTick, L, shortAgo, stepProgress, progressLabel,
-  buildGroups, connectedNames, isQuiet, AgentLogo, DockMark, RowFill, StatusDot, Button, DecisionButtons, CommandBlock, Icon, IconButton, useFitWindow, PlatformRow,
+  buildGroups, connectedNames, isQuiet, AgentLogo, DockMark, RowFill, StatusDot, Button, DecisionButtons, CommandBlock, Icon, IconButton, useFitWindow, PlatformRow, GroupRing,
 } from './core.js'
 import { MainWindow } from './main-window.js'
 import { Onboarding } from './onboarding.js'
@@ -47,38 +47,44 @@ function Panel() {
         </div>`
       : html`<div class="list scroll-hidden">
           ${waiting.map((s) => html`<${WaitingCard} key=${s.id} s=${s} now=${now}/>`)}
-          ${working.length ? html`<div class="section-label">${L('工作中')}</div>` : ''}
-          ${working.map((s) => html`<${WorkingCard} key=${s.id} s=${s} now=${now}/>`)}
+          ${working.length ? html`<div class="working-list">
+            <div class="section-label">${L('工作中')}</div>
+            ${working.map((s) => html`<${WorkingCard} key=${s.id} s=${s} now=${now}/>`)}
+          </div>` : ''}
           ${finished.map((s) => html`<${FinishedRow} key=${s.id} s=${s} now=${now}/>`)}
         </div>`}
     <div class="footer row">
-      <span class="f11 tertiary">${L('本地运行 · 不联网')}</span>
+      ${waiting.length || working.length
+        ? html`<${StatusCapsule} waiting=${waiting.length} working=${working.length}/>`
+        : html`<span class="f11 tertiary">${L('本地运行 · 不联网')}</span>`}
       <div class="spacer"></div>
       <button class="link" onClick=${() => ad.call('openMain', 'connect')}>${L('+ 接入更多 Agent')}</button>
     </div>
   </div>`
 }
 
-function BadgedLogo({ s, hop }) {
-  return html`<span class=${'badged' + (hop ? ' hop' : '')}><${AgentLogo} name=${s.agentName} size=${36}/><${StatusDot} status=${s.status}/></span>`
-}
-function CardHeader({ s, trailing, color = 'secondary' }) {
-  return html`<div class="row gap8">
-    <span class="semibold" style="flex:none">${s.agentName}</span>
-    <span class="f12 secondary ellipsis">${s.project}</span>
-    <div class="spacer"></div>
-    <span class=${'f11 semibold ' + color} style="flex:none">${trailing}</span>
-  </div>`
+/// 底部的状态胶囊：「● 1 需要你 | ● 2 工作中」，有事时替换「本地运行 · 不联网」
+function StatusCapsule({ waiting, working }) {
+  return html`<span class="status-capsule">
+    ${waiting ? html`<span class="champagne"><i></i>${L('{0} 需要你', waiting)}</span>` : ''}
+    ${waiting && working ? html`<b></b>` : ''}
+    ${working ? html`<span><i></i>${L('{0} 工作中', working)}</span>` : ''}
+  </span>`
 }
 function WaitingCard({ s, now }) {
-  return html`<div class="card waiting row gap12" style="align-items:flex-start">
-    <${BadgedLogo} s=${s} hop=${true}/>
-    <div class="col gap8" style="flex:1;min-width:0">
-      <${CardHeader} s=${s} trailing=${L('等待确认 · {0}', shortAgo(s.statusSince, now))} color="champagne"/>
+  return html`<div class="card waiting col gap10">
+    <div class="row gap10">
+      <span class="hop" style="flex:none;display:flex"><${AgentLogo} name=${s.agentName} size=${30}/></span>
+      <span class="bold f14" style="flex:none">${s.agentName}</span>
+      <span class="f13 secondary ellipsis">${s.project}</span>
+      <div class="spacer"></div>
+      <span class="f12 semibold champagne" style="flex:none">${L('等待确认 · {0}', shortAgo(s.statusSince, now))}</span>
+    </div>
+    <div class="col gap10" style="padding-left:40px">
       ${s.waitingCommand
         ? html`<div>${L('需要你批准：')}</div><${CommandBlock} text=${s.waitingCommand}/>`
         : html`<div>${s.waitingMessage || L('等待你的操作')}</div>`}
-      <div class="row">
+      <div class="row gap8">
         <${DecisionButtons} s=${s}/>
         <div class="spacer"></div>
         <button class="link" onClick=${() => ad.call('openMain', 'session:' + s.id)}>${L('查看详情 →')}</button>
@@ -86,16 +92,24 @@ function WaitingCard({ s, now }) {
     </div>
   </div>`
 }
+/// 工作中的一行：没有卡片底，行与行之间一根细线；右边大号步数（数字大、单位小），底部一根会动的进度线
+function BigProgress({ s }) {
+  let num, unit
+  if (s.reportedTotal > 0) { num = String(s.reportedDone || 0); unit = ' / ' + s.reportedTotal }
+  else { num = String(s.toolCount || 0); unit = L('{0} 步', num).replace(num, '') }
+  return html`<span class="bigprog"><b>${num}</b>${unit}</span>`
+}
 function WorkingCard({ s, now }) {
-  const stats = [' · ' + progressLabel(s)].concat(s.editedFiles.length ? [L('改了 {0} 个文件', s.editedFiles.length)] : []).join(' · ')
-  return html`<div class="card clickable has-fill row gap12" style="align-items:flex-start" title=${L('回到 {0} 所在的终端', s.agentName)} onClick=${() => activate(s)}>
+  const detail = [s.activity || L('工作中')].concat(s.editedFiles.length ? [L('改了 {0} 个文件', s.editedFiles.length)] : [], [shortAgo(s.turnStartedAt || s.statusSince, now)]).join(' · ')
+  return html`<div class="working-row has-fill row gap12" title=${L('回到 {0} 所在的终端', s.agentName)} onClick=${() => activate(s)}>
     <${RowFill} fraction=${stepProgress(s)}/>
-    <${BadgedLogo} s=${s}/>
-    <div class="col gap4" style="flex:1;min-width:0">
-      <${CardHeader} s=${s} trailing=${shortAgo(s.turnStartedAt || s.statusSince, now)}/>
-      ${s.task ? html`<div class="clamp2" style="opacity:.9">${s.task}</div>` : ''}
-      <div class="row f11"><span class="ellipsis" style="opacity:.8">${s.activity || L('工作中')}</span><span class="secondary" style="flex:none">${stats}</span></div>
+    <${AgentLogo} name=${s.agentName} size=${30}/>
+    <div class="col" style="flex:1;min-width:0;gap:2px">
+      <div class="row gap6"><span class="bold" style="flex:none">${s.agentName}</span><span class="secondary ellipsis">${s.project}</span></div>
+      ${s.task ? html`<div class="clamp2" style="opacity:.92">${s.task}</div>` : ''}
+      <div class="f11 secondary ellipsis">${detail}</div>
     </div>
+    <${BigProgress} s=${s}/>
   </div>`
 }
 function FinishedRow({ s, now }) {
@@ -240,22 +254,6 @@ function MiniRow({ s }) {
       ? (s.canDecide ? html`<${Button} small onClick=${() => ad.call('decide', s.id, 'allow')}>${L('批准')}<//>` : html`<${Button} small onClick=${() => ad.call('decide', s.id, 'terminal')}>${L('处理')}<//>`)
       : s.status === 'working' ? html`<span class="f11" style="color:#c4c4c4;flex:none">${progressLabel(s)}</span>` : ''}
   </div>`
-}
-
-function Ring({ status, progress, children, size = 40 }) {
-  const r = size / 2 - 1, c = 2 * Math.PI * r
-  return html`<div class="ring" style=${`width:${size}px;height:${size}px`}>
-    <svg class="r" width=${size} height=${size} viewBox=${`0 0 ${size} ${size}`}>
-      <circle cx=${size / 2} cy=${size / 2} r=${r} fill="none" stroke=${status === 'waiting' ? 'var(--champagne)' : 'rgba(255,255,255,.08)'} stroke-width="2"/>
-      ${status === 'working' ? html`<circle cx=${size / 2} cy=${size / 2} r=${r} fill="none" stroke="var(--mint)" stroke-width="2" stroke-linecap="round"
-        stroke-dasharray=${`${c * progress} ${c}`} transform=${`rotate(-90 ${size / 2} ${size / 2})`} style="transition:stroke-dasharray .6s ease-out"/>` : ''}
-    </svg>
-    ${children}
-  </div>`
-}
-function GroupRing({ g }) {
-  const status = g.waitingCount ? 'waiting' : g.working.length ? 'working' : 'idle'
-  return html`<span class=${g.waitingCount ? 'hop' : ''} title=${g.name}><${Ring} status=${status} progress=${g.progress}><${AgentLogo} name=${g.name} size=${26} dimmed=${g.rank >= 2}/><//></span>`
 }
 
 // MARK: - 弹窗（需要你的卡片 + 完成横幅）

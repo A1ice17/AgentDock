@@ -143,7 +143,7 @@ private struct OnboardingView: View {
                 .multilineTextAlignment(.center).frame(maxWidth: 420)
             VStack(alignment: .leading, spacing: 10) {
                 bullet("circle.fill", Theme.champagne, L("需要你时：菜单栏图标跳动、弹窗、响一声，部分 agent 可以直接批准"))
-                bullet("circle.fill", Theme.mint, L("工作中：卡片底色随进度铺满"))
+                bullet("circle.fill", Theme.mint, L("工作中：白色，底部细线随进度前进"))
                 bullet("lock.fill", Theme.secondary, L("只在本机运行，不联网、不上传任何数据"))
             }
             .padding(.top, 6)

@@ -62,7 +62,7 @@ function play({ kind, style, force }) {
 
 // MARK: - 托盘图标：AgentDock 标志的方形变体（中间那格 + 光芒），颜色表示状态；需要你时跳动、带数字
 
-const COLORS = { idle: '#b9b9c0', working: '#74d3ad', waiting: '#e3bf7e' }
+const COLORS = { idle: '#b9b9c0', working: '#f2f2f2', waiting: '#e3bf7e' }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill() }
 function ray(g, x, y, w, h, angle, cx, cy) {
   g.save()

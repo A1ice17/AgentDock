@@ -225,3 +225,20 @@ export function PlatformRow({ g, highlighted, open, onClick, collapsed = 'chevro
   </div>`
 }
 
+// MARK: - 平台状态环（浮窗竖条、主窗口收起的侧栏共用）
+
+export function Ring({ status, progress, children, size = 40 }) {
+  const r = size / 2 - 1, c = 2 * Math.PI * r
+  return html`<div class="ring" style=${`width:${size}px;height:${size}px`}>
+    <svg class="r" width=${size} height=${size} viewBox=${`0 0 ${size} ${size}`}>
+      <circle cx=${size / 2} cy=${size / 2} r=${r} fill="none" stroke=${status === 'waiting' ? 'var(--champagne)' : 'rgba(255,255,255,.08)'} stroke-width="2"/>
+      ${status === 'working' ? html`<circle cx=${size / 2} cy=${size / 2} r=${r} fill="none" stroke="var(--mint)" stroke-width="2" stroke-linecap="round"
+        stroke-dasharray=${`${c * progress} ${c}`} transform=${`rotate(-90 ${size / 2} ${size / 2})`} style="transition:stroke-dasharray .6s ease-out"/>` : ''}
+    </svg>
+    ${children}
+  </div>`
+}
+export function GroupRing({ g }) {
+  const status = g.waitingCount ? 'waiting' : g.working.length ? 'working' : 'idle'
+  return html`<span class=${g.waitingCount ? 'hop' : ''} title=${g.name}><${Ring} status=${status} progress=${g.progress}><${AgentLogo} name=${g.name} size=${26} dimmed=${g.rank >= 2}/><//></span>`
+}

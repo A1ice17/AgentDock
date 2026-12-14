@@ -1,7 +1,7 @@
 // 主窗口：左边侧栏（导航 + 按平台分组的进行中会话 + 已接入的 agent），右边是主页 / 全部会话 / 会话详情 / 接入 Agent / 设置
 import {
   html, useState, useEffect, useRef, ad, useAppState, useTick, L, lang, shortAgo, shortDuration, clock, hhmm, stepProgress, progressLabel,
-  prioritized, buildGroups, connectedNames, isQuiet, AgentLogo, DockMark, RowFill, Pill, DecisionButtons, CommandBlock, Icon, IconButton,
+  prioritized, buildGroups, connectedNames, isQuiet, AgentLogo, DockMark, RowFill, Pill, DecisionButtons, CommandBlock, Icon, IconButton, GroupRing,
   Toggle, Segmented, Select, LANGS, langLabel, PlatformRow,
 } from './core.js'
 
@@ -25,8 +25,14 @@ export function MainWindow() {
   else if (page.startsWith('session:')) body = html`<${SessionDetail} st=${st} id=${page.slice(8)} go=${setPage}/>`
   else if (page === 'connect') body = html`<${ConnectPage} st=${st}/>`
   else body = html`<${SettingsPage} st=${st}/>`
-  return html`<div class="main-layout">
-    <${Sidebar} st=${st} page=${page} go=${setPage}/>
+  // 侧栏可以收成左边一条胶囊；记住上次的状态
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebarCollapsed') === '1')
+  const toggle = () => setCollapsed((c) => { localStorage.setItem('sidebarCollapsed', c ? '0' : '1'); return !c })
+  return html`<div class=${'main-layout' + (collapsed ? ' rail-on' : '')}>
+    <div class="sidebar-shell">
+      <${Sidebar} st=${st} page=${page} go=${setPage} onCollapse=${toggle}/>
+      <${SidebarRail} st=${st} page=${page} go=${setPage} onExpand=${toggle}/>
+    </div>
     <div class="titlebar-drag"></div>
     <div class="content" key=${page}>${body}</div>
   </div>`
@@ -34,7 +40,7 @@ export function MainWindow() {
 
 // MARK: - 侧栏
 
-function Sidebar({ st, page, go }) {
+function Sidebar({ st, page, go, onCollapse }) {
   const now = useTick(1000)
   const [override, setOverride] = useState({})
   const groups = buildGroups(prioritized(st.sessions))
@@ -42,7 +48,8 @@ function Sidebar({ st, page, go }) {
     <${Icon} name=${icon} size=${15}/><span>${title}</span><div class="spacer"></div>${extra || ''}
   </button>`
   return html`<div class="sidebar">
-    <div class="brand row drag"><${DockMark} width=${34} base="#242424"/><span>AgentDock</span></div>
+    <div class="brand row"><span class="row gap8 drag" style="flex:1;min-width:0"><${DockMark} width=${34} base="#242424"/><span>AgentDock</span></span>
+      <${RailToggle} left=${true} onClick=${onCollapse}/></div>
     ${nav('home', 'home', L('主页'))}
     ${nav('sessions', 'stack', L('全部会话'), st.sessions.length ? html`<span class="badge">${st.sessions.length}</span>` : '')}
     ${nav('connect', 'link', L('接入 Agent'), html`<span class="trail">${st.connected.length} / ${st.agents.length}</span>`)}
@@ -59,6 +66,34 @@ function Sidebar({ st, page, go }) {
       })}
     </div>
     <${ConnectedCard} st=${st} onAdd=${() => go('connect')}/>
+  </div>`
+}
+
+function RailToggle({ left, onClick }) {
+  return html`<button class="rail-toggle nodrag" title=${left ? L('收起侧栏') : L('展开侧栏')} onClick=${onClick}>
+    <${Icon} name=${left ? 'chevronLeft' : 'chevronRight'} size=${12} stroke=${2.4}/></button>`
+}
+
+/// 收起后的侧栏：一条胶囊，上面是标志和导航图标，下面是各平台的状态环（点一下跳到它的第一个会话）
+function SidebarRail({ st, page, go, onExpand }) {
+  const groups = buildGroups(prioritized(st.sessions))
+  const icon = (id, name, title) => html`<button class=${'rail-icon' + (page === id ? ' on' : '')} title=${title} onClick=${() => go(id)}>
+    <${Icon} name=${name} size=${16}/></button>`
+  return html`<div class="rail">
+    <div class="rail-pill">
+      <button class="rail-mark" title=${L('展开侧栏')} onClick=${onExpand}><${DockMark} width=${30} base="#242424"/></button>
+      ${icon('home', 'home', L('主页'))}
+      ${icon('sessions', 'stack', L('全部会话'))}
+      ${icon('connect', 'link', L('接入 Agent'))}
+      ${icon('settings', 'gear', L('设置'))}
+      <div class="rail-divider"></div>
+      <div class="rail-agents scroll-hidden">
+        ${groups.map((g) => html`<button key=${g.name} class="rail-agent" title=${g.name}
+          onClick=${() => g.sessions[0] && go('session:' + g.sessions[0].id)}>
+          <${GroupRing} g=${g}/>${g.waitingCount ? html`<i></i>` : ''}</button>`)}
+      </div>
+      <${RailToggle} left=${false} onClick=${onExpand}/>
+    </div>
   </div>`
 }
 

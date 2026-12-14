@@ -36,6 +36,10 @@ async function snapshots(dir, api) {
   for (const p of ['sessions', 'session:codex:x1', 'connect', 'settings']) {
     api.win.main.webContents.send('open-page', p); await wait(1200); await shot(api.win.main, 'main-' + p.replace(/[:]/g, '_'))
   }
+  // 侧栏收成胶囊，再展开回来（localStorage 记着状态，截完要还原）
+  api.win.main.webContents.send('open-page', 'home'); await wait(800)
+  await api.win.main.webContents.executeJavaScript("document.querySelector('.rail-toggle').click()"); await wait(900); await shot(api.win.main, 'main-rail')
+  await api.win.main.webContents.executeJavaScript("document.querySelector('.rail .rail-toggle').click()"); await wait(900)
   api.showFloating(); await wait(1500); await shot(api.win.floating, 'floating')
   await shot(api.win.popup, 'popup')
   api.showPanel(); await wait(1500); await shot(api.win.panel, 'panel')
