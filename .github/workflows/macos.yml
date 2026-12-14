@@ -2,8 +2,7 @@
 # 推 v* 标签时把 zip 附到对应的 GitHub Release 上（Windows 用 win-v* 标签，分开发版）。
 name: macOS build
 
-# 私有仓库用 GitHub 的 Mac 机器需要付费额度，所以只在打标签和手动触发时运行。
-# 没有额度时，可以在本机运行 UNIVERSAL=1 ./scripts/build-app.sh 后手动上传。
+# 只在打标签和手动触发时运行（Mac 机器排队慢，平时改代码不必每次都打包）。
 on:
   push:
     tags: ['v*']

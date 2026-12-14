@@ -255,13 +255,17 @@ Source layout, per-agent integration details and lessons learned are in [DEVNOTE
 
 ## Contributing
 
-Issues and PRs are welcome, especially:
+Found a problem or have an idea? [Open an issue](https://github.com/A1ice17/AgentDock/issues/new/choose) — there are short templates. PRs are welcome too, especially:
 
 - Verifying Cursor, Copilot CLI, Qwen Code, OpenCode, Antigravity, WorkBuddy and ZCode in real sessions
 - Supporting more agents
 - Improving the English and Japanese translations (`Sources/AgentDock/Translations.swift`; run `python3 scripts/check-translations.py` afterwards)
 
 Please read [DEVNOTES.md](DEVNOTES.md) before making changes. When adding an agent, follow the same rules: back up config files before changing them, and only add or remove entries marked `agentdock`.
+
+## Poster
+
+English A4 poster, front and back, ready for double-sided printing: [PDF](docs/poster/AgentDock-poster-en.pdf) · [Front](docs/poster/AgentDock-poster-en-front.png) · [Back](docs/poster/AgentDock-poster-en-back.png)
 
 ## License
 

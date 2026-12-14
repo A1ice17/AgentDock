@@ -1,7 +1,7 @@
 {
   "name": "agentdock",
   "productName": "AgentDock",
-  "version": "0.3.0-beta.4",
+  "version": "0.3.1",
   "description": "Windows tray widget for the status of your local AI coding agents",
   "author": "A1ice17",
   "license": "MIT",

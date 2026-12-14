@@ -60,29 +60,21 @@ function play({ kind, style, force }) {
   current = src
 }
 
-// MARK: - 托盘图标：AgentDock 标志的方形变体（中间那格 + 光芒），颜色表示状态；需要你时跳动、带数字
+// MARK: - 托盘图标：AgentDock 标志（字母 D），颜色表示状态；需要你时跳动、带数字
 
 const COLORS = { idle: '#b9b9c0', working: '#f2f2f2', waiting: '#e3bf7e' }
-function roundRect(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fill() }
-function ray(g, x, y, w, h, angle, cx, cy) {
-  g.save()
-  if (angle) { g.translate(cx, cy); g.rotate((angle * Math.PI) / 180); g.translate(-cx, -cy) }
-  roundRect(g, x, y, w, h, w / 2)
-  g.restore()
-}
 function drawTray(size, { status, count, hopUp }) {
   const c = document.createElement('canvas')
   c.width = c.height = size
   const g = c.getContext('2d')
-  const s = size / 300
+  // 品牌标志 D（viewBox 136×120），按状态上色；等你时上下跳
+  const s = (size * 0.9) / 136
   g.save()
+  g.translate(size * 0.05, (size - 120 * s) / 2 + (hopUp ? -size * 0.08 : 0))
   g.scale(s, s)
-  g.translate(-215, -176 + (hopUp ? -18 : 0))
   g.fillStyle = COLORS[status]
-  roundRect(g, 279, 294, 172, 172, 50)
-  ray(g, 349, 186, 32, 76, 0)
-  ray(g, 300, 214, 30, 70, -45, 315, 249)
-  ray(g, 400, 214, 30, 70, 45, 415, 249)
+  g.fill(new Path2D('M0 0H76C109.1371 0 136 26.8629 136 60C136 93.1371 109.1371 120 76 120H0L60 60Z'))
+  g.fill(new Path2D('M0 24L36 60L0 96Z'))
   g.restore()
   if (count > 0) {
     const r = size * 0.27

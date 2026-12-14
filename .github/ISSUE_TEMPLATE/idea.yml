@@ -1,0 +1,14 @@
+name: 建议 / 想接入新 agent · Idea or new agent
+description: 新功能建议，或者想让 AgentDock 支持某个 agent / A feature idea, or an agent you want supported
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 想要什么 / What would you like
+      description: 如果是新 agent，附上它的 hook / 插件文档链接 / For a new agent, link its hook or plugin docs
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: 为什么需要 / Why

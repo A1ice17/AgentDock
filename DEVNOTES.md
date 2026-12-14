@@ -246,7 +246,7 @@ open "agentdock://connect?name=My%20Agent&hooks=~/.myagent/settings.json&mcp=~/.
 
 - `Logo.swift`：`DockMarkDrawing` 用 CoreGraphics 按 logo 包的 SVG 坐标画标志（完整版 + 方形变体），`DockMark` 是界面里用的 SwiftUI 视图；深色界面底座提亮到 0.14–0.16 灰
 - 用在：主页侧边栏「AgentDock」前、菜单栏面板标题「Agent 监控」前
-- App 图标：`bash scripts/make-icon.sh` 生成 `Resources/AppIcon.icns`（+ 1024 预览 png），32px 及以下用方形变体；`build-app.sh` 缺图标时自动生成
+- App 图标：`Resources/AppIcon.icns` 和 `AppIcon-1024.png` 直接来自品牌包（黑白版，源文件在 `docs/brand/`）；Windows 的 `build/icon.ico` 用 `cd windows && npm run icon` 从 1024 png 生成，`src/assets/icon.png` 是它的 256px 缩小版。界面里的小标志 `DockMark`（Logo.swift / core.js）照 `docs/brand/02-Symbol` 的路径用代码画
 - 菜单栏用 logo 表示状态（设计稿 ⑦ 的可选方案）还没做
 
 ## 6.4.4 提示音（2026-12-09）
@@ -308,7 +308,9 @@ open "agentdock://connect?name=My%20Agent&hooks=~/.myagent/settings.json&mcp=~/.
 - `scripts/install.sh`（macOS）、`scripts/install.ps1`（Windows）：下载最新 Release → 安装 → 按 `--connect none|auto|列表` 和 `--mcp` 接入 → 打开。下载顺序：`--from` 本地文件 → 已登录的 `gh`（私有仓库也能下）→ `releases/latest/download/` 公开地址。所以 Release 里每个安装包都要再传一份**固定文件名**（`AgentDock-macos-universal.zip`、`AgentDock-win-x64-setup.exe`），CI 已经会传
 - **发版（0.3.0 起 Mac / Windows 分开）**：Mac 打 `v*` 标签（如 `v0.3.0`），Windows 打 `win-v*` 标签（如 `win-v0.3.0-beta.4`，带 `-` 的自动标成预发布）。两个安装脚本都从「最新正式版」下载固定文件名，所以：
   - Mac 正式版的 Release 里也要放一份当前 Windows 正式版的 `AgentDock-win-x64-setup.exe`（以及带版本号的那份），否则 Windows 一键安装会下载失败；Windows 发正式版时同理放一份当前 Mac 的 zip
-  - 私有仓库的 Mac CI 需要付费额度，没有额度时任务会排队 15 分钟后被取消、一步不跑：在本机 `UNIVERSAL=1 ./scripts/build-app.sh`，按 macos.yml 的步骤打 zip 后 `gh release upload`。改过项目路径后要先删 `.build/u-arm64`、`.build/u-x86_64`，否则编译缓存路径对不上
+  - **两边一起发同一个版本**（如 0.3.1）：只打 `v*` 标签、不打 `win-v*`。先推 main（windows.yml 在 main 上会打包成 artifact），用 `gh run download <run> -n AgentDock-windows-x64` 取回安装包；先 `gh release create v0.3.1 --latest` 写好说明，再推标签让 macos.yml 附上 zip，最后把 Windows 的 setup / portable 和固定名 `AgentDock-win-x64-setup.exe` 传上去
+  - 每个正式版 Release 都要带 `AgentDock-reel.mp4`：README 的宣传片链接指向 `releases/latest/download/AgentDock-reel.mp4`，漏了就 404（0.3.0 漏过）
+  - 仓库 2026-12-14 起公开，GitHub 的 Mac 机器不再收费，Mac CI 正常跑。要在本机打包：`UNIVERSAL=1 ./scripts/build-app.sh`，按 macos.yml 的步骤打 zip 后 `gh release upload`；改过项目路径后要先删 `.build/u-arm64`、`.build/u-x86_64`，否则编译缓存路径对不上
 - `docs/install-with-agent.md` 是写给 agent 看的步骤（先问用户接哪些、跑脚本、看状态表、提醒重启 agent），README 里给用户一句可以复制给 agent 的话
 - **install.ps1 必须保持纯 ASCII**：`irm | iex` 会保留 UTF-8 BOM（BOM 会让 `param()` 解析失败），而 Windows PowerShell 5.1 用 `-File` 运行时把不带 BOM 的文件当 ANSI 读（中文会破坏引号）。只有 ASCII 两种方式都行
 - install.sh 里变量后面紧跟中文时要写 `${VAR}`，否则在部分 locale 下 bash 会把中文字节当成变量名的一部分（`set -u` 直接报错）

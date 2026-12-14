@@ -255,13 +255,17 @@ $APP --disconnect-custom <id>
 
 ## コントリビュート
 
-issue と PR を歓迎します。特に：
+問題やアイデアがあれば [issue を作成](https://github.com/A1ice17/AgentDock/issues/new/choose)してください（短いテンプレートがあります）。PR も歓迎します。特に：
 
 - Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity、WorkBuddy、ZCode の実際のセッションでの検証
 - 対応エージェントの追加
 - 英語・日本語訳の改善（`Sources/AgentDock/Translations.swift`。変更後に `python3 scripts/check-translations.py` を実行）
 
 変更前に [DEVNOTES.md](DEVNOTES.md) を読んでください。エージェントを追加するときも同じ原則に従ってください：設定を変える前にバックアップし、`agentdock` の印が付いた項目だけを追加・削除する。
+
+## ポスター
+
+英語の A4 ポスター（表・裏）。両面印刷用：[PDF](docs/poster/AgentDock-poster-en.pdf) · [表](docs/poster/AgentDock-poster-en-front.png) · [裏](docs/poster/AgentDock-poster-en-back.png)
 
 ## ライセンス
 

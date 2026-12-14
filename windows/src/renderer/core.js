@@ -95,14 +95,12 @@ export const connectedNames = (st) => st.connected.map((id) => (st.agents.find((
 
 // MARK: - 小部件
 
-export function DockMark({ width = 34, base = '#262626' }) {
+export function DockMark({ width = 34 }) {
+  // 品牌标志：字母 D，左边切出一个「▶」（docs/brand/02-Symbol）。width 沿用旧版宽标志的参数：高度不变，宽度按新比例
   const h = (width * 342) / 592
-  return html`<svg class="dockmark" width=${width} height=${h} viewBox="70 186 592 342" aria-hidden="true">
-    <rect x="74" y="286" width="583" height="236" rx="67" fill=${base}/>
-    ${[[112, '#74d3ad'], [279, '#e3bf7e'], [446, '#74d3ad']].map(([x, c]) => html`<rect x=${x} y="294" width="172" height="180" rx="50" fill=${c} stroke=${base} stroke-width="12"/>`)}
-    <rect x="357" y="194" width="32" height="68" rx="16" fill="#e3bf7e"/>
-    <rect x="314" y="224" width="30" height="64" rx="15" fill="#e3bf7e" transform="rotate(-45 329 256)"/>
-    <rect x="402" y="224" width="30" height="64" rx="15" fill="#e3bf7e" transform="rotate(45 417 256)"/>
+  return html`<svg class="dockmark" width=${(h * 136) / 120} height=${h} viewBox="0 0 136 120" aria-hidden="true">
+    <path d="M0 0H76C109.1371 0 136 26.8629 136 60C136 93.1371 109.1371 120 76 120H0L60 60Z" fill="var(--text, #f2f2f2)"/>
+    <path d="M0 24L36 60L0 96Z" fill="var(--text, #f2f2f2)"/>
   </svg>`
 }
 

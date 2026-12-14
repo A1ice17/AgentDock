@@ -1,0 +1,33 @@
+name: 问题反馈 / Bug report
+description: AgentDock 没按预期工作 / Something doesn't work as expected
+labels: [bug]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: 系统 / OS
+      options: [macOS, Windows]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: AgentDock 版本 / Version
+      description: 设置页底部，或 Releases 里下载的版本号 / Bottom of Settings, or the release you downloaded
+      placeholder: v0.3.1
+    validations: { required: true }
+  - type: input
+    id: agent
+    attributes:
+      label: 哪个 agent / Which agent
+      placeholder: Claude Code / Codex / Gemini CLI …
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么，你期望怎样 / What happened, and what did you expect
+      description: 截图很有帮助 / Screenshots help a lot
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎么复现 / Steps to reproduce

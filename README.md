@@ -255,7 +255,7 @@ agent 的 MCP  ─► AgentDock --mcp <agent>（report_progress）─┘
 
 ## 参与贡献
 
-欢迎提 issue 和 PR，尤其是：
+用着有问题或有想法，欢迎 [提 issue](https://github.com/A1ice17/AgentDock/issues/new/choose)（有现成模板，几行就能填完）。也欢迎 PR，尤其是：
 
 - 在真实会话里验证 Cursor、Copilot CLI、Qwen Code、OpenCode、Antigravity、WorkBuddy、ZCode 的接入
 - 接入更多 agent
