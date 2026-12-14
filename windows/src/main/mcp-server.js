@@ -93,7 +93,7 @@ function run(agentArg) {
         reply(id, {
           protocolVersion: params.protocolVersion || '2025-06-18',
           capabilities: { tools: {} },
-          serverInfo: { name: 'agentdock', version: '0.3.0-beta.3' },
+          serverInfo: { name: 'agentdock', version: '0.3.0-beta.4' },
           instructions: INSTRUCTIONS,
         })
         break

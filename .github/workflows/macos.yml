@@ -1,5 +1,5 @@
 # Mac 版：编译通用版（Apple 芯片 + Intel）的 AgentDock.app → 打成 zip → 上传。
-# 推 v* 标签时把 zip 附到对应的 GitHub Release 上。
+# 推 v* 标签时把 zip 附到对应的 GitHub Release 上（Windows 用 win-v* 标签，分开发版）。
 name: macOS build
 
 # 私有仓库用 GitHub 的 Mac 机器需要付费额度，所以只在打标签和手动触发时运行。

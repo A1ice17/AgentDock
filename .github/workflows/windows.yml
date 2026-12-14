@@ -1,11 +1,12 @@
 # Windows 版（windows/ 目录，Electron）：自检 → 打包 x64 安装包和免安装版 → 上传。
-# 推 v* 标签时把安装包附到对应的 GitHub Release 上。
+# 推 win-v* 标签（如 win-v0.3.0-beta.4）时把安装包附到对应的 GitHub Release 上。
+# Mac 和 Windows 分开发版：v* 标签只给 Mac 用，不会触发这里的发布。
 name: Windows build
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['win-v*']
     paths: ['windows/**', 'Sources/AgentDock/Translations.swift', 'Resources/**', '.github/workflows/windows.yml']
   pull_request:
     paths: ['windows/**', 'Sources/AgentDock/Translations.swift', '.github/workflows/windows.yml']
@@ -52,12 +53,12 @@ jobs:
           if-no-files-found: error
 
       - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/win-v')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "AgentDock $GITHUB_REF_NAME"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "AgentDock $GITHUB_REF_NAME" $([[ "${GITHUB_REF_NAME#win-v}" == *-* ]] && echo --prerelease)
           # 固定文件名的一份，安装脚本从 releases/latest/download/ 下载
           cp dist/AgentDock-*-win-x64-setup.exe dist/AgentDock-win-x64-setup.exe
           gh release upload "$GITHUB_REF_NAME" dist/*.exe --clobber

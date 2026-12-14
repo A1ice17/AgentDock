@@ -306,6 +306,9 @@ open "agentdock://connect?name=My%20Agent&hooks=~/.myagent/settings.json&mcp=~/.
 ## 6.4.9 一键安装 / 让 agent 安装（0.2.1，2026-12-09）
 
 - `scripts/install.sh`（macOS）、`scripts/install.ps1`（Windows）：下载最新 Release → 安装 → 按 `--connect none|auto|列表` 和 `--mcp` 接入 → 打开。下载顺序：`--from` 本地文件 → 已登录的 `gh`（私有仓库也能下）→ `releases/latest/download/` 公开地址。所以 Release 里每个安装包都要再传一份**固定文件名**（`AgentDock-macos-universal.zip`、`AgentDock-win-x64-setup.exe`），CI 已经会传
+- **发版（0.3.0 起 Mac / Windows 分开）**：Mac 打 `v*` 标签（如 `v0.3.0`），Windows 打 `win-v*` 标签（如 `win-v0.3.0-beta.4`，带 `-` 的自动标成预发布）。两个安装脚本都从「最新正式版」下载固定文件名，所以：
+  - Mac 正式版的 Release 里也要放一份当前 Windows 正式版的 `AgentDock-win-x64-setup.exe`（以及带版本号的那份），否则 Windows 一键安装会下载失败；Windows 发正式版时同理放一份当前 Mac 的 zip
+  - 私有仓库的 Mac CI 需要付费额度，没有额度时任务会排队 15 分钟后被取消、一步不跑：在本机 `UNIVERSAL=1 ./scripts/build-app.sh`，按 macos.yml 的步骤打 zip 后 `gh release upload`。改过项目路径后要先删 `.build/u-arm64`、`.build/u-x86_64`，否则编译缓存路径对不上
 - `docs/install-with-agent.md` 是写给 agent 看的步骤（先问用户接哪些、跑脚本、看状态表、提醒重启 agent），README 里给用户一句可以复制给 agent 的话
 - **install.ps1 必须保持纯 ASCII**：`irm | iex` 会保留 UTF-8 BOM（BOM 会让 `param()` 解析失败），而 Windows PowerShell 5.1 用 `-File` 运行时把不带 BOM 的文件当 ANSI 读（中文会破坏引号）。只有 ASCII 两种方式都行
 - install.sh 里变量后面紧跟中文时要写 `${VAR}`，否则在部分 locale 下 bash 会把中文字节当成变量名的一部分（`set -u` 直接报错）
