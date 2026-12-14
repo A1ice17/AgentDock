@@ -263,6 +263,10 @@ agent 的 MCP  ─► AgentDock --mcp <agent>（report_progress）─┘
 
 改动前建议先读 [DEVNOTES.md](DEVNOTES.md)。接入新 agent 时请遵守同样的原则：改配置前先备份，只增删带 `agentdock` 标记的条目。
 
+## 宣传海报
+
+英文 A4 海报（正反面），可以直接双面打印：[PDF](docs/poster/AgentDock-poster-en.pdf) · [正面](docs/poster/AgentDock-poster-en-front.png) · [背面](docs/poster/AgentDock-poster-en-back.png)
+
 ## 许可证
 
 [MIT](LICENSE)
